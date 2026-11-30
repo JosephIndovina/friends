@@ -1,8 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { FlipHorizontal2, VideoOff } from "lucide-react";
+import { VideoOff } from "lucide-react";
 import {
-  ConnectionState, createLocalScreenTracks, createLocalVideoTrack, LocalTrack, Room, RoomEvent, Track,
-  type LocalTrackPublication, type LocalVideoTrack, type Participant, type RemoteTrackPublication, type TrackPublication,
+  ConnectionState, createLocalAudioTrack, createLocalScreenTracks, createLocalVideoTrack, LocalTrack, Room, RoomEvent, Track,
+  type LocalAudioTrack, type LocalTrackPublication, type LocalVideoTrack, type Participant, type RemoteTrackPublication, type TrackPublication,
 } from "livekit-client";
 import type { Session } from "@friends/shared";
 import { api, ApiError, can } from "./api";
@@ -37,7 +37,8 @@ export const STREAM_MODES: StreamMode[] = [
  * camera on who isn't streaming, their camera on its own. */
 export interface Stream {
   id: string; // stage source id
-  kind: "screen" | "camera";
+  /** "voice": a phone's microphone with no picture; its `video` is the microphone too */
+  kind: "screen" | "camera" | "voice";
   /** the person (one person can be connected from several tabs, devices and Friends Live) */
   userId: string;
   identity: string;
@@ -109,16 +110,6 @@ function layoutOf(p: Participant): CameraLayout {
 
 /** The camera's owner flipped it (the server sets this too). */
 const flippedOf = (p: Participant) => p.attributes?.cameraFlip === "1";
-
-/** Your flip choice, sent with your camera each time you turn it on. */
-const FLIP_KEY = "cameraFlip";
-function savedFlip(): boolean {
-  try {
-    return localStorage.getItem(FLIP_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
 
 /** Flip your camera side to side, for everyone. */
 async function sendCameraFlip(identity: string, flip: boolean): Promise<boolean> {
@@ -208,9 +199,19 @@ export interface CameraCtl {
   devices: MediaDeviceInfo[];
   deviceId: string | null;
   setDevice: (id: string) => void;
-  /** flipped side to side, for everyone */
-  flipped: boolean;
-  setFlipped: (flipped: boolean) => void;
+  /** phones: the selfie camera ("user") or the back one ("environment") */
+  facing: "user" | "environment";
+  /** phones: switch between the front and back cameras */
+  switchFacing: () => Promise<void>;
+}
+
+/** Your microphone, from this tab. Phones only: computers send sound with their stream. */
+export interface MicCtl {
+  allowed: boolean;
+  on: boolean;
+  busy: boolean;
+  error: string | null;
+  set: (on: boolean) => Promise<void>;
 }
 
 interface CastCtx {
@@ -230,6 +231,7 @@ interface CastCtx {
   volume: Readonly<Record<string, number>>;
   setVolume: (id: string, v: number) => void;
   camera: CameraCtl;
+  mic: MicCtl;
   /** people whose camera this viewer has hidden (by user id), for this visit */
   hiddenCameras: ReadonlySet<string>;
   setCameraHidden: (userId: string, hidden: boolean) => void;
@@ -295,7 +297,31 @@ function allStreams(room: Room, selfId: string): Stream[] {
   const screens = people.flatMap(([p, local]) => streamsOf(p, local, selfId));
   const out = [...screens];
   for (const [p, local] of people) {
+    const mic = [...p.trackPublications.values()].find((t) => t.source === Track.Source.Microphone) ?? null;
     const cam = [...p.trackPublications.values()].find((t) => t.source === Track.Source.Camera);
+    // A microphone (phones only) is the sound of its own camera; with no camera on its own, it's a source of its own.
+    if (mic && (!cam || screens.some((s) => s.userId === userOf(p.identity)))) {
+      out.push({
+        id: `mic:${p.identity}:${mic.trackSid}`,
+        kind: "voice",
+        userId: userOf(p.identity),
+        identity: p.identity,
+        name: p.name || p.identity,
+        avatarUrl: avatarOf(p),
+        fromApp: false,
+        label: p.name || p.identity,
+        local,
+        mine: local || userOf(p.identity) === selfId,
+        mode: null,
+        video: mic,
+        audio: mic,
+        camera: null,
+        cameraLocal: false,
+        cameraIdentity: null,
+        cameraLayout: DEFAULT_LAYOUT,
+        cameraFlipped: false,
+      });
+    }
     if (!cam) continue;
     const userId = userOf(p.identity);
     const host = screens.find((s) => s.userId === userId);
@@ -316,7 +342,7 @@ function allStreams(room: Room, selfId: string): Stream[] {
       mine: local || userId === selfId,
       mode: null,
       video: cam,
-      audio: null,
+      audio: mic,
       camera: null,
       cameraLocal: false,
       cameraIdentity: null,
@@ -344,7 +370,12 @@ export function CastProvider({ session, children }: { session: Session; children
   const [camOn, setCamOn] = useState(false);
   const [camBusy, setCamBusy] = useState(false);
   const [camError, setCamError] = useState<string | null>(null);
-  const [camFlipped, setCamFlipped] = useState(savedFlip);
+  // Phones: which way the camera faces. Each turn-on starts with the selfie camera.
+  const [facing, setFacing] = useState<"user" | "environment">("user");
+  const micTrack = useRef<LocalAudioTrack | null>(null);
+  const [micOn, setMicOn] = useState(false);
+  const [micBusy, setMicBusy] = useState(false);
+  const [micError, setMicError] = useState<string | null>(null);
   const [camDevices, setCamDevices] = useState<MediaDeviceInfo[]>([]);
   const [camDevice, setCamDevice] = useState<string | null>(() => {
     try {
@@ -441,7 +472,8 @@ export function CastProvider({ session, children }: { session: Session; children
       if (to) handoffs.push([old.id, to.id]);
     }
     before.current = streams;
-    const fresh = streams.filter((s) => s.local && !seen.current.has(s.id)).map((s) => s.id);
+    // Others' voices start on: there's no picture to choose to load, and a voice you have to switch on is easy to miss.
+    const fresh = streams.filter((s) => (s.local || (s.kind === "voice" && !s.mine)) && !seen.current.has(s.id)).map((s) => s.id);
     const ownElsewhere = streams.filter((s) => s.mine && !s.local && !seen.current.has(s.id)).map((s) => s.id);
     if (ownElsewhere.length) setMutedSet((prev) => new Set([...prev, ...ownElsewhere]));
     for (const s of streams) seen.current.add(s.id);
@@ -463,7 +495,7 @@ export function CastProvider({ session, children }: { session: Session; children
       // The camera over a stream comes with it, unless this viewer hid it (or the admin turned cameras off).
       if (s.camera && !s.cameraLocal) (s.camera as RemoteTrackPublication).setSubscribed(on && camerasAllowed && !hiddenCameras.has(s.userId));
       if (s.local) continue;
-      (s.video as RemoteTrackPublication).setSubscribed(on && (s.kind === "screen" || camerasAllowed));
+      (s.video as RemoteTrackPublication).setSubscribed(on && (s.kind !== "camera" || camerasAllowed));
       (s.audio as RemoteTrackPublication | null)?.setSubscribed(on);
     }
   }, [streams, watching, hiddenCameras, camerasAllowed]);
@@ -498,7 +530,9 @@ export function CastProvider({ session, children }: { session: Session; children
     const enc = { maxBitrate: q.kbps * 1000, maxFramerate: q.fps };
     let t: LocalVideoTrack;
     try {
-      t = await createLocalVideoTrack({ deviceId: camDevice ?? undefined, resolution: { width: q.width, height: q.height, frameRate: q.fps } });
+      const resolution = { width: q.width, height: q.height, frameRate: q.fps };
+      // Phones pick a camera by the way it faces (front first); computers by the one chosen in Preferences.
+      t = await createLocalVideoTrack(touchOnly ? { facingMode: "user", resolution } : { deviceId: camDevice ?? undefined, resolution });
     } catch (e) {
       setCamBusy(false);
       const blocked = e instanceof Error && /NotAllowed|Permission/i.test(e.name + e.message);
@@ -518,10 +552,11 @@ export function CastProvider({ session, children }: { session: Session; children
       return setCamError("Couldn’t turn on the camera. Check that you’re allowed to stream and try again.");
     }
     camTrack.current = t;
+    setFacing("user");
     setCamOn(true);
     setCamBusy(false);
     void setCameraLayout(room.localParticipant.identity, savedLayout()); // where you left it last time
-    void sendCameraFlip(room.localParticipant.identity, touchOnly && savedFlip()); // flipping is a phone thing
+    void sendCameraFlip(room.localParticipant.identity, false); // clears a mirror set by the old Flip camera
     // Unplugged, or taken by another app.
     t.mediaStreamTrack.addEventListener("ended", () => {
       if (camTrack.current === t) void stopCamera();
@@ -539,15 +574,62 @@ export function CastProvider({ session, children }: { session: Session; children
     void camTrack.current?.setDeviceId(id);
   }, []);
 
-  const setFlipped = useCallback((flip: boolean) => {
-    setCamFlipped(flip);
+  // Phones: swap to the other camera without turning it off.
+  const switchFacing = useCallback(async () => {
+    const t = camTrack.current;
+    if (!t) return;
+    const next = facing === "user" ? "environment" : "user";
+    const q = savedCameraQuality();
     try {
-      localStorage.setItem(FLIP_KEY, flip ? "1" : "0");
+      await t.restartTrack({ facingMode: next, resolution: { width: q.width, height: q.height, frameRate: q.fps } });
+      setFacing(next);
     } catch {
-      /* this visit only */
+      setCamError("Couldn’t switch cameras.");
     }
-    if (room && camTrack.current) void sendCameraFlip(room.localParticipant.identity, flip);
+  }, [facing]);
+
+  const stopMic = useCallback(async () => {
+    const t = micTrack.current;
+    micTrack.current = null;
+    setMicOn(false);
+    if (!t) return;
+    if (room) await room.localParticipant.unpublishTrack(t).catch(() => {});
+    t.stop();
   }, [room]);
+
+  const setMic = useCallback(async (on: boolean) => {
+    setMicError(null);
+    if (!on) return stopMic();
+    if (micTrack.current) return;
+    if (!room) return setMicError("Not connected to the stage yet. Try again in a moment.");
+    setMicBusy(true);
+    let t: LocalAudioTrack;
+    try {
+      t = await createLocalAudioTrack({ echoCancellation: true, noiseSuppression: true, autoGainControl: true });
+    } catch (e) {
+      setMicBusy(false);
+      const blocked = e instanceof Error && /NotAllowed|Permission/i.test(e.name + e.message);
+      return setMicError(blocked ? "The browser blocked the microphone. Allow it in this site's settings, then try again." : "Couldn’t start the microphone.");
+    }
+    try {
+      await room.localParticipant.publishTrack(t, { name: "mic", source: Track.Source.Microphone });
+    } catch {
+      t.stop();
+      setMicBusy(false);
+      return setMicError("Couldn’t turn on the microphone. Check that you’re allowed to stream and try again.");
+    }
+    micTrack.current = t;
+    setMicOn(true);
+    setMicBusy(false);
+    t.mediaStreamTrack.addEventListener("ended", () => {
+      if (micTrack.current === t) void stopMic();
+    });
+  }, [room, stopMic]);
+
+  // You can no longer stream: turn this tab's microphone off.
+  useEffect(() => {
+    if (micOn && !canStream) void stopMic();
+  }, [micOn, canStream, stopMic]);
 
   // The admin turned cameras off, or you can no longer stream: turn this tab's off.
   useEffect(() => {
@@ -608,6 +690,7 @@ export function CastProvider({ session, children }: { session: Session; children
       const s = streams.find((x) => x.id === id);
       if (!s) return;
       if (s.kind === "camera" && s.local) await stopCamera();
+      else if (s.kind === "voice" && s.local) await stopMic();
       else if (s.local && room) {
         for (const pub of [s.video, s.audio]) {
           const t = (pub as LocalTrackPublication | null)?.track;
@@ -617,7 +700,7 @@ export function CastProvider({ session, children }: { session: Session; children
         await api("POST", `/api/cast/${encodeURIComponent(s.identity)}/stop`).catch(() => {});
       }
     },
-    [streams, room, stopCamera],
+    [streams, room, stopCamera, stopMic],
   );
 
   const setMuted = useCallback((id: string, m: boolean) => setMutedSet((prev) => {
@@ -644,16 +727,20 @@ export function CastProvider({ session, children }: { session: Session; children
 
   // With cameras turned off, any camera still arriving is left out.
   const shown = useMemo(
-    () => camerasAllowed ? streams : streams.filter((s) => s.kind === "screen").map((s) => (s.camera ? { ...s, camera: null, cameraLocal: false, cameraIdentity: null } : s)),
+    () => camerasAllowed ? streams : streams.filter((s) => s.kind !== "camera").map((s) => (s.camera ? { ...s, camera: null, cameraLocal: false, cameraIdentity: null } : s)),
     [streams, camerasAllowed],
   );
   const camera = useMemo<CameraCtl>(
-    () => ({ allowed: canStream && camerasAllowed && CAN_CAMERA, on: camOn, busy: camBusy, error: camError, set: setCamera, devices: camDevices, deviceId: camDevice, setDevice, flipped: camFlipped, setFlipped }),
-    [canStream, camerasAllowed, camOn, camBusy, camError, setCamera, camDevices, camDevice, setDevice, camFlipped, setFlipped],
+    () => ({ allowed: canStream && camerasAllowed && CAN_CAMERA, on: camOn, busy: camBusy, error: camError, set: setCamera, devices: camDevices, deviceId: camDevice, setDevice, facing, switchFacing }),
+    [canStream, camerasAllowed, camOn, camBusy, camError, setCamera, camDevices, camDevice, setDevice, facing, switchFacing],
+  );
+  const mic = useMemo<MicCtl>(
+    () => ({ allowed: canStream && CAN_CAMERA && touchOnly, on: micOn, busy: micBusy, error: micError, set: setMic }),
+    [canStream, micOn, micBusy, micError, setMic],
   );
   const value = useMemo<CastCtx>(
-    () => ({ available: room?.state === ConnectionState.Connected, streams: shown, canStream, supported: SUPPORTED, goLive, stop, watching, setWatching, muted, setMuted, volume, setVolume, camera, hiddenCameras, setCameraHidden }),
-    [room, shown, canStream, goLive, stop, watching, setWatching, muted, setMuted, volume, setVolume, camera, hiddenCameras, setCameraHidden],
+    () => ({ available: room?.state === ConnectionState.Connected, streams: shown, canStream, supported: SUPPORTED, goLive, stop, watching, setWatching, muted, setMuted, volume, setVolume, camera, mic, hiddenCameras, setCameraHidden }),
+    [room, shown, canStream, goLive, stop, watching, setWatching, muted, setMuted, volume, setVolume, camera, mic, hiddenCameras, setCameraHidden],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
@@ -681,10 +768,18 @@ export function StreamVideo({ stream, className, stats, camera = "none" }: {
     return () => void track.detach(v);
   }, [track]);
   const picture = usePicture(el, Boolean(track) && camera !== "none" && Boolean(stream.camera));
+  const backCamera = useCast().camera.facing === "environment";
+  if (stream.kind === "voice") {
+    return (
+      <div className={`${className ?? ""} stream-voice`}>
+        {stream.avatarUrl ? <img src={stream.avatarUrl} alt="" /> : <span className="stream-voice-initial">{stream.name.slice(0, 1)}</span>}
+      </div>
+    );
+  }
   if (!track) return <div className={`${className ?? ""} stream-waiting`}>Connecting…</div>;
-  // Your own camera reads like a mirror, as in every video call; everyone else sees it the right way round, or
-  // flipped if you flipped it (and then your own view flips too).
-  const mirrored = stream.kind === "camera" && stream.local !== stream.cameraFlipped;
+  // Your own front camera reads like a mirror, as in every video call (not the back one, on phones); everyone else
+  // sees it the right way round.
+  const mirrored = stream.kind === "camera" && (stream.local && !backCamera) !== stream.cameraFlipped;
   return (
     <>
       <video ref={el} className={`${className ?? ""}${mirrored ? " is-mirrored" : ""}`} autoPlay playsInline muted />
@@ -897,7 +992,7 @@ function CameraOverlay({ stream, controls }: { stream: Stream; controls: boolean
       style={{ "--cam-x": String(x), "--cam-y": String(y), "--cam-size": String(size) } as React.CSSProperties}
       onPointerDown={own ? drag : undefined} onKeyDown={own ? moveKeys : undefined} tabIndex={own ? 0 : undefined}
       role={own ? "group" : undefined} aria-label={own ? "Your camera: drag or use the arrow keys to move it" : undefined} title={own ? "Drag to move" : undefined}>
-      {track ? <video ref={el} className={stream.cameraLocal !== stream.cameraFlipped ? "is-mirrored" : undefined} autoPlay playsInline muted /> : <span className="cam-overlay-wait" />}
+      {track ? <video ref={el} className={(stream.cameraLocal && cast.camera.facing !== "environment") !== stream.cameraFlipped ? "is-mirrored" : undefined} autoPlay playsInline muted /> : <span className="cam-overlay-wait" />}
       {(controls || own) && (
         <>
           {own && (
@@ -906,10 +1001,6 @@ function CameraOverlay({ stream, controls }: { stream: Stream; controls: boolean
               onPointerDown={resize} onKeyDown={sizeKeys} onDoubleClick={() => commit({ x, y, size: DEFAULT_LAYOUT.size })} />
           )}
           <div className="cam-overlay-actions">
-            {stream.cameraLocal && touchOnly && (
-              <button className="icon-btn" aria-label="Flip camera" aria-pressed={cast.camera.flipped} data-tip="Flip camera for everyone"
-                onClick={() => cast.camera.setFlipped(!cast.camera.flipped)}><FlipHorizontal2 aria-hidden /></button>
-            )}
             <button className="icon-btn" aria-label={`Hide ${who}`} data-tip={own ? "Hide camera for you" : "Hide camera"}
               onClick={() => cast.setCameraHidden(stream.userId, true)}><VideoOff aria-hidden /></button>
           </div>

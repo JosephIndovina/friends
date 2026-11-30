@@ -1136,6 +1136,10 @@ a.role-main:hover .person-name { text-decoration: underline; text-underline-offs
 .stream-main { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
 .stream-thumb { width: 100%; height: 100%; object-fit: cover; background: #000; }
 .stream-waiting { display: grid; place-items: center; color: rgb(255 255 255 / 0.7); font-size: var(--step--1); background: #000; }
+/* A microphone with no picture: the speaker's avatar, centred. */
+.stream-voice { display: grid; place-items: center; background: #000; width: 100%; height: 100%; }
+.stream-voice img, .stream-voice-initial { width: min(30%, 160px); aspect-ratio: 1; border-radius: 50%; object-fit: cover; }
+.stream-voice-initial { display: grid; place-items: center; background: var(--surface-strong); color: var(--ink); font-size: var(--step-3); font-weight: 700; }
 .player-screen:has(.stream-main) { background: #000; }
 /* Stream stats overlay: over the picture, top-left, never in the way of clicks. */
 .stream-stats {

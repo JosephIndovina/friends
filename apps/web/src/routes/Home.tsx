@@ -7,7 +7,7 @@ import { Feed } from "../components/posts/Feed";
 import { PresenceStack } from "../components/PresenceStack";
 import { MeLink } from "../components/Shell";
 import { GoLive } from "../components/stage/GoLive";
-import { CameraButton, EndButton, fitGrid, useMedia, StageRail, StageTile, type StageSource } from "../components/stage/Sources";
+import { CameraButton, EndButton, fitGrid, MicButton, useMedia, StageRail, StageTile, type StageSource } from "../components/stage/Sources";
 import { StreamVideo, useCast, useStreamHandoff } from "../lib/cast";
 import { LyricsView } from "../components/music/LyricsView";
 import { PlaylistsPanel, SaveToPlaylist } from "../components/music/Playlists";
@@ -134,9 +134,9 @@ export function Home({ session }: { session: Session }) {
   const sounds = useSounds();
   // Your own shares get one name everywhere (source row, tile, Stop), numbered when there are several.
   const mineIds = cast.streams.filter((st) => st.mine && st.kind === "screen").map((st) => st.id);
-  const ownName = (id: string) => (!mineIds.includes(id) ? "Your camera" : mineIds.length > 1 ? `Your screen ${mineIds.indexOf(id) + 1}` : "Your screen");
+  const ownName = (id: string) => (id.startsWith("mic:") ? "Your microphone" : !mineIds.includes(id) ? "Your camera" : mineIds.length > 1 ? `Your screen ${mineIds.indexOf(id) + 1}` : "Your screen");
   const streamDetail = (st: (typeof cast.streams)[number], own: boolean) =>
-    st.kind === "camera" ? "Camera" : ["Live", st.mode, own && !st.audio && "No sound"].filter(Boolean).join(" · ");
+    st.kind === "voice" ? "Microphone" : st.kind === "camera" ? (st.audio ? "Camera · Microphone" : "Camera") : ["Live", st.mode, own && !st.audio && "No sound"].filter(Boolean).join(" · ");
   const screens = state?.screens ?? [];
   const canClose = (sc: Playback) => sc.startedBy.id === session.user.id || control;
   const closeScreen = (sc: Playback) => void act(mediaAction("media:screen:close", { id: sc.item.id }));
@@ -175,9 +175,9 @@ export function Home({ session }: { session: Session }) {
       detail: streamDetail(st, st.mine),
       thumbnail: st.avatarUrl,
       // Your own stream: a live preview, and Stop beside it. Change window is in the Go live panel.
-      preview: st.mine ? <StreamVideo stream={st} className="rail-preview-video" /> : undefined,
+      preview: st.mine && st.kind !== "voice" ? <StreamVideo stream={st} className="rail-preview-video" /> : undefined,
       audible: st.local ? false : !cast.muted.has(st.id),
-      silent: st.local || st.kind === "camera", // a camera has no sound
+      silent: st.local || (st.kind === "camera" && !st.audio), // a camera has sound only with a phone's microphone
       setAudible: (v: boolean) => cast.setMuted(st.id, !v),
       volume: cast.volume[st.id] ?? 100,
       setVolume: (v: number) => { cast.setVolume(st.id, v); cast.setMuted(st.id, v === 0); },
@@ -186,7 +186,7 @@ export function Home({ session }: { session: Session }) {
       stream: !st.local,
       camera: st.camera ? { shown: !cast.hiddenCameras.has(st.userId), set: (v: boolean) => cast.setCameraHidden(st.userId, !v) } : undefined,
       // Stop beside every stream you may end: your own straight away, someone else's (moderators) after asking.
-      end: st.mine ? { label: st.kind === "camera" ? "Turn off camera" : "Stop streaming", run: (): void => void cast.stop(st.id), stop: true }
+      end: st.mine ? { label: st.kind === "voice" ? "Turn off microphone" : st.kind === "camera" ? "Turn off camera" : "Stop streaming", run: (): void => void cast.stop(st.id), stop: true }
         : canStopOthers ? { label: "Stop for everyone", run: (): void => void cast.stop(st.id), confirm: `Stop ${st.label}'s stream for everyone?`, stop: true } : undefined,
     })),
   ];
@@ -248,12 +248,13 @@ export function Home({ session }: { session: Session }) {
   const myControls = (
     <>
       <CameraButton />
+      <MicButton />
       <GoLive icon />
       <Soundboard session={session} />
       <Speak />
     </>
   );
-  const hasControls = cast.camera.allowed || (cast.canStream && cast.supported) || sounds.enabled;
+  const hasControls = cast.camera.allowed || cast.mic.allowed || (cast.canStream && cast.supported) || sounds.enabled;
   const showRail = sources.length > 0 || (!phone && hasControls);
 
   // Grid sizing: tiles as large as the stage allows (the window height, or the screen in full screen).

@@ -1,7 +1,8 @@
-import { Eye, EyeOff, LayoutGrid, PanelLeftClose, PanelLeftOpen, Play, SlidersHorizontal, Square, Video, VideoOff, Volume2, VolumeX, X } from "lucide-react";
+import { Eye, EyeOff, Mic, MicOff, SwitchCamera, LayoutGrid, PanelLeftClose, PanelLeftOpen, Play, SlidersHorizontal, Square, Video, VideoOff, Volume2, VolumeX, X } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useCast } from "../../lib/cast";
+import { touchOnly } from "../../lib/touch";
 import { VolumeHover } from "../media/parts";
 
 /** Anything that can be on the stage: the shared player, and each person's cast stream. */
@@ -152,15 +153,34 @@ export function StageRail({ sources, focused, all, onToggle, onAll, open: railOp
   );
 }
 
-/** Your camera on or off, in the stage bar beside Go live. It shows over your stream, or on its own when you aren't streaming. */
+/** Your camera on or off, beside Go live. It shows over your stream, or on its own when you aren't streaming. On phones,
+ * while it's on, a second button swaps between the front and back cameras. */
 export function CameraButton() {
   const { camera, available } = useCast();
   if (!camera.allowed) return null;
   const label = camera.on ? "Turn off camera" : "Turn on camera";
   const tip = !available ? "Connecting to the stage…" : camera.busy ? "Starting camera…" : camera.error ?? label;
   return (
-    <button className={`icon-btn${camera.on ? " is-live" : ""}`} aria-pressed={camera.on} aria-label="Camera" data-tip={tip}
-      disabled={!available || camera.busy} onClick={() => void camera.set(!camera.on)}>{camera.on ? <Video aria-hidden /> : <VideoOff aria-hidden />}</button>
+    <>
+      <button className={`icon-btn${camera.on ? " is-live" : ""}`} aria-pressed={camera.on} aria-label="Camera" data-tip={tip}
+        disabled={!available || camera.busy} onClick={() => void camera.set(!camera.on)}>{camera.on ? <Video aria-hidden /> : <VideoOff aria-hidden />}</button>
+      {camera.on && touchOnly && (
+        <button className="icon-btn" aria-label={camera.facing === "user" ? "Switch to the back camera" : "Switch to the front camera"}
+          onClick={() => void camera.switchFacing()}><SwitchCamera aria-hidden /></button>
+      )}
+    </>
+  );
+}
+
+/** Your microphone on or off (phones: computers send sound with their stream). */
+export function MicButton() {
+  const { mic, available } = useCast();
+  if (!mic.allowed) return null;
+  const label = mic.on ? "Turn off microphone" : "Turn on microphone";
+  return (
+    <button className={`icon-btn${mic.on ? " is-live" : ""}`} aria-pressed={mic.on} aria-label="Microphone"
+      data-tip={!available ? "Connecting to the stage…" : mic.busy ? "Starting microphone…" : mic.error ?? label}
+      disabled={!available || mic.busy} onClick={() => void mic.set(!mic.on)}>{mic.on ? <Mic aria-hidden /> : <MicOff aria-hidden />}</button>
   );
 }
 

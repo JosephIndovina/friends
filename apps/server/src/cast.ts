@@ -26,9 +26,10 @@ const rooms = () => new RoomServiceClient(env.LIVEKIT_URL!, env.LIVEKIT_API_KEY!
 const screens = (p: ParticipantInfo) => p.tracks.filter((t) => t.source === TrackSource.SCREEN_SHARE);
 const cameras = (p: ParticipantInfo) => p.tracks.filter((t) => t.source === TrackSource.CAMERA);
 
-/** What a connection may publish: the site's own connection may also send a camera, while the admin allows it. */
+/** What a connection may publish: the site's own connection may also send a microphone (phones use it), and a camera
+ * while the admin allows it. */
 const publishSources = (canStream: boolean, site: boolean) =>
-  !canStream ? [] : [TrackSource.SCREEN_SHARE, TrackSource.SCREEN_SHARE_AUDIO, ...(site && getSettings().cameras ? [TrackSource.CAMERA] : [])];
+  !canStream ? [] : [TrackSource.SCREEN_SHARE, TrackSource.SCREEN_SHARE_AUDIO, ...(site ? [TrackSource.MICROPHONE] : []), ...(site && getSettings().cameras ? [TrackSource.CAMERA] : [])];
 
 /** Each tab or device joins as "<user id>#<random>", so one person can have the site open in several places. */
 const userOf = (identity: string) => identity.split("#")[0]!;
