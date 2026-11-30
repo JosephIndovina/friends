@@ -138,7 +138,7 @@ main.page { flex: 1; width: 100%; max-width: 1440px; margin: 0 auto; padding: va
 .bar-transport { display: flex; align-items: center; gap: var(--space-1); flex: none; }
 /* Your camera, Go live, soundboard and text to speech: first in the bar, like a call's controls. Their panels open
    up from the bar, lined up with its left side. */
-.my-controls { display: flex; align-items: center; gap: 2px; flex: none; }
+.my-controls { display: flex; align-items: center; gap: 6px; flex: none; }
 .my-controls:empty { display: none; }
 .my-controls:not(:empty) + .bar-transport { padding-left: var(--space-3); border-left: 1px solid var(--line); }
 .my-controls .sound-panel { right: auto; left: -8px; }
@@ -983,6 +983,16 @@ a.role-main:hover .person-name { text-decoration: underline; text-underline-offs
 .info-actions > :not(.stage-buttons) ~ .stage-buttons { margin-left: var(--space-2); padding-left: var(--space-2); border-left: 1px solid var(--line); }
 .theatre-btn[aria-pressed="true"] { color: var(--ink); background: var(--surface-strong); border-color: var(--line); }
 .icon-btn.is-live { color: #ff4d5e; }
+/* Your controls (sidebar foot, or the stage bar on phones): solid buttons with an edge, like a call's controls, so the
+   group reads as one set. On, they take the live red. */
+:is(.rail-foot, .my-controls) .icon-btn {
+  width: 40px; height: 40px; border-radius: 10px; background: var(--surface); border-color: var(--line); color: var(--ink);
+}
+:is(.rail-foot, .my-controls) .icon-btn:hover { background: var(--surface-strong); }
+:is(.rail-foot, .my-controls) .icon-btn[aria-expanded="true"] { background: var(--surface-strong); }
+:is(.rail-foot, .my-controls) .icon-btn.is-live {
+  color: #ff4d5e; background: color-mix(in oklab, #ff4d5e 14%, var(--surface)); border-color: color-mix(in oklab, #ff4d5e 40%, transparent);
+}
 @media (max-width: 860px) { .theatre-btn { display: none; } }
 
 /* Tooltips for icon-only buttons: data-tip, shown above on hover or keyboard focus. */
@@ -1217,10 +1227,10 @@ a.role-main:hover .person-name { text-decoration: underline; text-underline-offs
 /* Your controls at the foot of the sidebar: a row when it's open, a column when it's collapsed. Its top edge meets the
    stage bar's, and the bottom button sits level with the stage bar's buttons (Home measures where their middle is: --stage-ctl-y above the bar's bottom). */
 .rail-foot {
-  display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 2px; min-height: var(--stage-bar-h, 0px);
-  padding: var(--space-2) 8px max(4px, calc(var(--stage-ctl-y, 30px) - 18px)); border-top: 1px solid var(--line);
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; min-height: var(--stage-bar-h, 0px);
+  padding: var(--space-2) 8px max(4px, calc(var(--stage-ctl-y, 30px) - 20px)); border-top: 1px solid var(--line);
 }
-.rail.is-open .rail-foot { flex-direction: row; justify-content: flex-start; align-items: flex-end; padding-inline: 12px; }
+.rail.is-open .rail-foot { flex-direction: row; justify-content: center; align-items: flex-end; padding-inline: 12px; }
 .rail .golive-panel, .rail .sound-panel { top: auto; bottom: 0; right: auto; left: calc(100% + 20px); z-index: 70; }
 .rail-foot .soundboard, .rail-foot .tts-pop, .rail-foot .go-live { position: relative; }
 /* Open, the row's tooltips go above their button instead of to the right. */
