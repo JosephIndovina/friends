@@ -986,8 +986,11 @@ a.role-main:hover .person-name { text-decoration: underline; text-underline-offs
 /* Your controls (sidebar foot, or the stage bar on phones): solid buttons with an edge, like a call's controls, so the
    group reads as one set. On, they take the live red. */
 :is(.rail-foot, .my-controls) .icon-btn {
-  width: 40px; height: 40px; border-radius: 10px; background: var(--surface); border-color: var(--line); color: var(--ink);
+  width: 54px; height: 40px; border-radius: 10px; background: var(--surface); border-color: var(--line); color: var(--ink);
 }
+/* Collapsed, the sidebar is too narrow for the wide buttons: they go square. Phones fit five a little narrower. */
+.rail:not(.is-open) .rail-foot .icon-btn { width: 40px; }
+@media (max-width: 860px) { .my-controls .icon-btn { width: 48px; } }
 :is(.rail-foot, .my-controls) .icon-btn:hover { background: var(--surface-strong); }
 :is(.rail-foot, .my-controls) .icon-btn[aria-expanded="true"] { background: var(--surface-strong); }
 :is(.rail-foot, .my-controls) .icon-btn.is-live {
