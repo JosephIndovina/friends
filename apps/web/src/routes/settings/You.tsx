@@ -4,6 +4,7 @@ import type { Session } from "@friends/shared";
 import { Avatar } from "../../components/Avatar";
 import { PageHead } from "../../components/settings/ui";
 import { signOut } from "../../lib/api";
+import { CAMERA_QUALITIES, saveCameraQuality, savedCameraQuality } from "../../lib/cast";
 import { usePlayer } from "../../lib/player";
 import { useTheme, type ThemeChoice } from "../../lib/theme";
 import { useToast } from "../../lib/toast";
@@ -44,6 +45,7 @@ export function Preferences() {
   const p = usePlayer();
   const toast = useToast();
   const viewCount = Object.keys(p.viewOverrides).length;
+  const [camQuality, setCamQuality] = useState(() => savedCameraQuality().id);
 
   return (
     <div className="pane">
@@ -60,6 +62,11 @@ export function Preferences() {
         <h2 id="stage-title">Stage</h2>
         <Row label="Music or video per track" hint={viewCount ? `You’ve picked a view for ${viewCount} ${viewCount === 1 ? "track" : "tracks"}.` : "None saved."}>
           <button className="btn btn-quiet btn-s" disabled={!viewCount} onClick={() => { p.clearViewOverrides(); toast("Cleared per-track views."); }}>Clear</button>
+        </Row>
+        <Row label="Camera quality" hint="Higher settings use more upload. Changes apply the next time you turn your camera on.">
+          <Segmented name="camera-quality" label="Camera quality" value={camQuality}
+            options={CAMERA_QUALITIES.map((q) => ({ value: q.id, label: q.label }))}
+            onChange={(v) => { setCamQuality(v); saveCameraQuality(v); }} />
         </Row>
       </section>
     </div>

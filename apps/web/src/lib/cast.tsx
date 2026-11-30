@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { FlipHorizontal2, VideoOff } from "lucide-react";
 import {
-  ConnectionState, createLocalScreenTracks, createLocalVideoTrack, LocalTrack, Room, RoomEvent, Track, VideoPresets,
+  ConnectionState, createLocalScreenTracks, createLocalVideoTrack, LocalTrack, Room, RoomEvent, Track,
   type LocalTrackPublication, type LocalVideoTrack, type Participant, type RemoteTrackPublication, type TrackPublication,
 } from "livekit-client";
 import type { Session } from "@friends/shared";
@@ -126,6 +126,32 @@ async function sendCameraFlip(identity: string, flip: boolean): Promise<boolean>
     return true;
   } catch {
     return false;
+  }
+}
+
+/** Camera quality, picked in Preferences and read each time you turn your camera on. */
+export interface CameraQuality { id: string; label: string; width: number; height: number; fps: number; kbps: number }
+export const CAMERA_QUALITIES: CameraQuality[] = [
+  { id: "720p30", label: "720p 30", width: 1280, height: 720, fps: 30, kbps: 1500 },
+  { id: "1080p30", label: "1080p 30", width: 1920, height: 1080, fps: 30, kbps: 3000 },
+  { id: "1080p60", label: "1080p 60", width: 1920, height: 1080, fps: 60, kbps: 4500 },
+];
+const CAMERA_QUALITY_KEY = "cameraQuality";
+const DEFAULT_CAMERA_QUALITY = "1080p30";
+export function savedCameraQuality(): CameraQuality {
+  let id = DEFAULT_CAMERA_QUALITY;
+  try {
+    id = localStorage.getItem(CAMERA_QUALITY_KEY) ?? id;
+  } catch {
+    /* default */
+  }
+  return CAMERA_QUALITIES.find((q) => q.id === id) ?? CAMERA_QUALITIES.find((q) => q.id === DEFAULT_CAMERA_QUALITY)!;
+}
+export function saveCameraQuality(id: string) {
+  try {
+    localStorage.setItem(CAMERA_QUALITY_KEY, id);
+  } catch {
+    /* this visit only */
   }
 }
 
@@ -467,9 +493,10 @@ export function CastProvider({ session, children }: { session: Session; children
     if (camTrack.current) return;
     if (!room) return setCamError("Not connected to the stage yet. Try again in a moment.");
     setCamBusy(true);
+    const q = savedCameraQuality();
     let t: LocalVideoTrack;
     try {
-      t = await createLocalVideoTrack({ deviceId: camDevice ?? undefined, resolution: VideoPresets.h720.resolution });
+      t = await createLocalVideoTrack({ deviceId: camDevice ?? undefined, resolution: { width: q.width, height: q.height, frameRate: q.fps } });
     } catch (e) {
       setCamBusy(false);
       const blocked = e instanceof Error && /NotAllowed|Permission/i.test(e.name + e.message);
@@ -481,7 +508,7 @@ export function CastProvider({ session, children }: { session: Session; children
         source: Track.Source.Camera,
         simulcast: false,
         videoCodec: "vp8",
-        videoEncoding: { maxBitrate: 1_500_000, maxFramerate: 30 },
+        videoEncoding: { maxBitrate: q.kbps * 1000, maxFramerate: q.fps },
       });
     } catch {
       t.stop();
