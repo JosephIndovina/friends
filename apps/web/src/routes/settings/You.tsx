@@ -4,7 +4,7 @@ import type { Session } from "@friends/shared";
 import { Avatar } from "../../components/Avatar";
 import { PageHead } from "../../components/settings/ui";
 import { signOut } from "../../lib/api";
-import { CAMERA_QUALITIES, saveCameraQuality, savedCameraQuality } from "../../lib/cast";
+import { CAMERA_CODECS, CAMERA_QUALITIES, canSendCodec, saveCameraCodec, saveCameraQuality, savedCameraCodec, savedCameraQuality, type CameraCodec } from "../../lib/cast";
 import { usePlayer } from "../../lib/player";
 import { useTheme, type ThemeChoice } from "../../lib/theme";
 import { useToast } from "../../lib/toast";
@@ -46,6 +46,7 @@ export function Preferences() {
   const toast = useToast();
   const viewCount = Object.keys(p.viewOverrides).length;
   const [camQuality, setCamQuality] = useState(() => savedCameraQuality().id);
+  const [camCodec, setCamCodec] = useState(savedCameraCodec);
 
   return (
     <div className="pane">
@@ -67,6 +68,15 @@ export function Preferences() {
           <select className="select" aria-label="Camera quality" value={camQuality}
             onChange={(e) => { setCamQuality(e.target.value); saveCameraQuality(e.target.value); }}>
             {CAMERA_QUALITIES.map((q) => <option key={q.id} value={q.id}>{q.label}</option>)}
+          </select>
+        </Row>
+        <Row label="Camera codec" hint="H.264 uses less CPU if your browser encodes it on the graphics card. AV1 looks sharper at the same bitrate but usually uses more CPU. Viewers who can't play them get VP8. Changes apply the next time you turn your camera on.">
+          <select className="select" aria-label="Camera codec" value={camCodec}
+            onChange={(e) => { const c = e.target.value as CameraCodec; setCamCodec(c); saveCameraCodec(c); }}>
+            {CAMERA_CODECS.map((c) => {
+              const ok = canSendCodec(c.id);
+              return <option key={c.id} value={c.id} disabled={!ok}>{ok ? c.label : `${c.label} (not in this browser)`}</option>;
+            })}
           </select>
         </Row>
       </section>
