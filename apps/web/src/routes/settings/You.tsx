@@ -4,7 +4,7 @@ import type { Session } from "@friends/shared";
 import { Avatar } from "../../components/Avatar";
 import { PageHead } from "../../components/settings/ui";
 import { signOut } from "../../lib/api";
-import { CAMERA_CODECS, CAMERA_QUALITIES, canSendCodec, saveCameraCodec, saveCameraQuality, savedCameraCodec, savedCameraQuality, type CameraCodec } from "../../lib/cast";
+import { CAMERA_QUALITIES, saveCameraQuality, savedCameraQuality, useCast, type CameraQuality } from "../../lib/cast";
 import { usePlayer } from "../../lib/player";
 import { useTheme, type ThemeChoice } from "../../lib/theme";
 import { useToast } from "../../lib/toast";
@@ -45,8 +45,8 @@ export function Preferences() {
   const p = usePlayer();
   const toast = useToast();
   const viewCount = Object.keys(p.viewOverrides).length;
-  const [camQuality, setCamQuality] = useState(() => savedCameraQuality().id);
-  const [camCodec, setCamCodec] = useState(savedCameraCodec);
+  const [camQuality, setCamQuality] = useState<CameraQuality["id"]>(() => savedCameraQuality().id);
+  const { camera } = useCast();
 
   return (
     <div className="pane">
@@ -64,21 +64,20 @@ export function Preferences() {
         <Row label="Music or video per track" hint={viewCount ? `You’ve picked a view for ${viewCount} ${viewCount === 1 ? "track" : "tracks"}.` : "None saved."}>
           <button className="btn btn-quiet btn-s" disabled={!viewCount} onClick={() => { p.clearViewOverrides(); toast("Cleared per-track views."); }}>Clear</button>
         </Row>
-        <Row label="Camera quality" hint="Higher settings use more upload. Changes apply the next time you turn your camera on.">
-          <select className="select" aria-label="Camera quality" value={camQuality}
-            onChange={(e) => { setCamQuality(e.target.value); saveCameraQuality(e.target.value); }}>
-            {CAMERA_QUALITIES.map((q) => <option key={q.id} value={q.id}>{q.label}</option>)}
-          </select>
-        </Row>
-        <Row label="Camera codec" hint="H.264 uses less CPU if your browser encodes it on the graphics card. AV1 looks sharper at the same bitrate but usually uses more CPU. Viewers who can't play them get VP8. Changes apply the next time you turn your camera on.">
-          <select className="select" aria-label="Camera codec" value={camCodec}
-            onChange={(e) => { const c = e.target.value as CameraCodec; setCamCodec(c); saveCameraCodec(c); }}>
-            {CAMERA_CODECS.map((c) => {
-              const ok = canSendCodec(c.id);
-              return <option key={c.id} value={c.id} disabled={!ok}>{ok ? c.label : `${c.label} (not in this browser)`}</option>;
-            })}
-          </select>
-        </Row>
+        {camera.allowed && (
+          <Row label="Camera quality" hint={`${CAMERA_QUALITIES.map((q) => `${q.label} is ${q.detail}`).join(". ")}. Changes apply the next time you turn your camera on.`}>
+            <Segmented name="camera-quality" label="Camera quality" value={camQuality}
+              options={CAMERA_QUALITIES.map((q) => ({ value: q.id, label: q.label }))}
+              onChange={(v) => { setCamQuality(v); saveCameraQuality(v); }} />
+          </Row>
+        )}
+        {camera.allowed && camera.devices.length > 1 && (
+          <Row label="Camera">
+            <select className="select" aria-label="Camera" value={camera.deviceId ?? camera.devices[0]!.deviceId} onChange={(e) => camera.setDevice(e.target.value)}>
+              {camera.devices.map((d, i) => <option key={d.deviceId} value={d.deviceId}>{d.label || `Camera ${i + 1}`}</option>)}
+            </select>
+          </Row>
+        )}
       </section>
     </div>
   );

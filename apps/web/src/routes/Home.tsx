@@ -6,7 +6,8 @@ import { AddBox } from "../components/media/AddBox";
 import { Feed } from "../components/posts/Feed";
 import { PresenceStack } from "../components/PresenceStack";
 import { MeLink } from "../components/Shell";
-import { EndButton, fitGrid, StageRail, StageTile, type StageSource } from "../components/stage/Sources";
+import { GoLive } from "../components/stage/GoLive";
+import { CameraButton, EndButton, fitGrid, StageRail, StageTile, type StageSource } from "../components/stage/Sources";
 import { StreamVideo, useCast, useStreamHandoff } from "../lib/cast";
 import { LyricsView } from "../components/music/LyricsView";
 import { PlaylistsPanel, SaveToPlaylist } from "../components/music/Playlists";
@@ -241,7 +242,7 @@ export function Home({ session }: { session: Session }) {
   };
   const streamsOnStage = cast.streams.some((st) => visible.some((x) => x.id === st.id));
   const showStats = statsPref === "on" && streamsOnStage;
-  const showRail = sources.length > 0 || (cast.canStream && cast.supported);
+  const showRail = sources.length > 0;
 
   // Grid sizing: tiles as large as the stage allows (the window height, or the screen in full screen).
   const [box, setBox] = useState({ w: 0, h: typeof window === "undefined" ? 800 : window.innerHeight });
@@ -438,6 +439,13 @@ export function Home({ session }: { session: Session }) {
                   onSeek={(sec) => act(mediaAction("media:screen:seek", { id: focusedScreen.item.id, position: sec }))} />
               )}
               <div className="stage-bar-row">
+                {/* Yours, like a call's controls: camera, go live, soundboard and text to speech, at the bottom left. */}
+                <div className="my-controls">
+                  <CameraButton />
+                  <GoLive icon />
+                  <Soundboard session={session} />
+                  <Speak />
+                </div>
                 {bar === "player" && now && (
                   <div className="bar-transport">
                     {playPause(now.playing, () => void act(now.playing ? mediaAction("media:pause", { position: pos }) : mediaAction("media:play")))}
@@ -506,8 +514,6 @@ export function Home({ session }: { session: Session }) {
                           onClick={() => cast.setCameraHidden(focusedStream.userId, shown)}>{shown ? <Video aria-hidden /> : <VideoOff aria-hidden />}</button>
                       );
                     })()}
-                    <Soundboard session={session} />
-                    <Speak />
                     <Mixer channels={[...visible.filter((x) => !(x.silent ?? x.local) && x.setVolume).map((x) => ({
                       id: x.id, label: x.label, volume: x.volume ?? 100, muted: !x.audible, setMuted: (m: boolean) => x.setAudible(!m), setVolume: x.setVolume!,
                     })), ...(sounds.enabled ? [

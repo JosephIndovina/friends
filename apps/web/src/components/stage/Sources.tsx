@@ -1,9 +1,8 @@
-import { Eye, EyeOff, FlipHorizontal2, LayoutGrid, PanelLeftClose, PanelLeftOpen, Play, SlidersHorizontal, Square, Video, VideoOff, Volume2, VolumeX, X } from "lucide-react";
+import { Eye, EyeOff, LayoutGrid, PanelLeftClose, PanelLeftOpen, Play, SlidersHorizontal, Square, Video, VideoOff, Volume2, VolumeX, X } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useCast } from "../../lib/cast";
 import { VolumeHover } from "../media/parts";
-import { GoLive } from "./GoLive";
 
 /** Anything that can be on the stage: the shared player, and each person's cast stream. */
 export interface StageSource {
@@ -144,48 +143,20 @@ export function StageRail({ sources, focused, all, onToggle, onAll, open: railOp
           </button>
         )}
 
-        <div className="rail-foot">
-          <CameraButton icon={!open} />
-          <GoLive icon={!open} />
-        </div>
       </div>
     </nav>
   );
 }
 
-/**
- * Your camera on or off, beside Go live. It shows over your stream, or on its own when you aren't streaming.
- * Expanded, a camera picker shows while it's on, when there's more than one.
- */
-function CameraButton({ icon }: { icon: boolean }) {
+/** Your camera on or off, in the stage bar beside Go live. It shows over your stream, or on its own when you aren't streaming. */
+export function CameraButton() {
   const { camera, available } = useCast();
   if (!camera.allowed) return null;
   const label = camera.on ? "Turn off camera" : "Turn on camera";
   const tip = !available ? "Connecting to the stage…" : camera.busy ? "Starting camera…" : camera.error ?? label;
-  const toggle = () => void camera.set(!camera.on);
   return (
-    <div className="camera-ctl">
-      {icon ? (
-        <button className={`icon-btn${camera.on ? " is-live" : ""}`} aria-pressed={camera.on} aria-label="Camera" data-tip={tip}
-          disabled={!available || camera.busy} onClick={toggle}>{camera.on ? <Video aria-hidden /> : <VideoOff aria-hidden />}</button>
-      ) : (
-        <button className="btn btn-s btn-quiet" aria-pressed={camera.on} disabled={!available || camera.busy} onClick={toggle}>
-          {camera.on ? <VideoOff aria-hidden /> : <Video aria-hidden />}{camera.busy ? "Starting camera…" : label}
-        </button>
-      )}
-      {!icon && camera.on && (
-        <button className="btn btn-s btn-quiet" aria-pressed={camera.flipped} onClick={() => camera.setFlipped(!camera.flipped)}>
-          <FlipHorizontal2 aria-hidden />Flip camera
-        </button>
-      )}
-      {!icon && camera.on && camera.devices.length > 1 && (
-        <select className="select select-s" aria-label="Camera" value={camera.deviceId ?? camera.devices[0]!.deviceId}
-          onChange={(e) => camera.setDevice(e.target.value)}>
-          {camera.devices.map((d, i) => <option key={d.deviceId} value={d.deviceId}>{d.label || `Camera ${i + 1}`}</option>)}
-        </select>
-      )}
-      {camera.error && !icon && <p className="field-error" role="alert">{camera.error}</p>}
-    </div>
+    <button className={`icon-btn${camera.on ? " is-live" : ""}`} aria-pressed={camera.on} aria-label="Camera" data-tip={tip}
+      disabled={!available || camera.busy} onClick={() => void camera.set(!camera.on)}>{camera.on ? <Video aria-hidden /> : <VideoOff aria-hidden />}</button>
   );
 }
 

@@ -136,6 +136,17 @@ main.page { flex: 1; width: 100%; max-width: 1440px; margin: 0 auto; padding: va
 .stage-bar-row { display: flex; align-items: center; gap: var(--space-3) var(--space-4); flex-wrap: wrap; min-height: 48px; }
 .stage-bar .btn { white-space: nowrap; }
 .bar-transport { display: flex; align-items: center; gap: var(--space-1); flex: none; }
+/* Your camera, Go live, soundboard and text to speech: first in the bar, like a call's controls. Their panels open
+   up from the bar, lined up with its left side. */
+.my-controls { display: flex; align-items: center; gap: 2px; flex: none; }
+.my-controls:empty { display: none; }
+.my-controls:not(:empty) + .bar-transport { padding-left: var(--space-3); border-left: 1px solid var(--line); }
+.my-controls .sound-panel { right: auto; left: -8px; }
+.my-controls .golive-panel { top: auto; bottom: calc(100% + 8px); right: auto; left: -8px; z-index: 70; }
+@media (hover: hover) {
+  .my-controls > :first-child[data-tip]::after, .my-controls > :first-child [data-tip]::after { left: 0; translate: 0 4px; }
+  .my-controls > :first-child[data-tip]:hover::after, .my-controls > :first-child [data-tip]:hover::after { translate: 0 0; }
+}
 .bar-transport .icon-btn { color: var(--ink); }
 
 @media (max-width: 860px) {
@@ -679,6 +690,7 @@ a.role-main:hover .person-name { text-decoration: underline; text-underline-offs
   .stage-bar { padding-inline: var(--gutter); }
   .stage-bar-row { gap: var(--space-2) var(--space-3); }
   .stage-bar .now-meta { order: -1; flex-basis: 100%; }
+  .stage-bar .now-meta:empty { display: none; }
   .stage-bar .now-title { font-size: var(--step-1); }
 }
 
@@ -1198,21 +1210,9 @@ a.role-main:hover .person-name { text-decoration: underline; text-underline-offs
 .remove-ask { padding: var(--space-2) var(--space-3) var(--space-1); font-size: var(--step--1); font-weight: 600; color: var(--ink); }
 .tile-remove.is-open { opacity: 1; }
 
-/* Your broadcast: going live and stopping sit together at the foot. */
-.rail-foot { display: grid; justify-items: center; gap: var(--space-2); padding: var(--space-2) 12px 12px; border-top: 1px solid var(--line); }
-.rail.is-open .rail-foot { justify-items: stretch; }
-.rail-foot:empty { display: none; }
-/* Beside the stage, the foot is as tall as the stage bar so their top edges meet, and Go live
-   sits level with the bar's title row (row is 48px over 12px of padding: centre 36px up). */
-@media (min-width: 861px) {
-  .stage.has-rail .rail-foot { min-height: var(--stage-bar-h, 0px); align-content: end; padding-top: var(--space-2); padding-bottom: 18px; }
-}
 .rail-thumb.has-preview { overflow: hidden; background: #000; }
 .rail-preview-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; font-size: 0; border-radius: inherit; }
 .rail-row { position: relative; }
-.rail.is-open .go-live .btn { width: 100%; justify-content: center; }
-.rail .golive-panel { top: auto; bottom: 0; right: auto; left: calc(100% + 20px); z-index: 70; }
-.rail .go-live-note { font-size: 12px; }
 /* Full screen: the rail is pinned down the left of the window and the stage fills the rest. */
 .rail.is-full { position: fixed; inset: 0 auto 0 0; z-index: 63; border-radius: 0; }
 .stage.has-rail .player-screen.is-full { left: var(--rail-w); width: calc(100vw - var(--rail-w)); }
@@ -1232,14 +1232,13 @@ main.page:has(.media-room) { max-width: 1920px; }
   .rail, .rail.is-full { position: static; width: auto; background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; }
   .rail.is-full { display: none; }
   .rail-panel { position: static; max-height: none; flex-direction: row; align-items: center; overflow-x: auto; }
-  .rail-head, .rail-actions, .rail-item[aria-pressed="true"]::before, .rail .go-live-note { display: none; }
+  .rail-head, .rail-actions, .rail-item[aria-pressed="true"]::before { display: none; }
   .rail-list { display: flex; flex: 1; padding: var(--space-2) var(--gutter); }
   .rail-item { flex: none; padding: 4px 10px 4px 4px; border-radius: var(--radius-pill); }
   .rail-item[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--line); }
   .rail-thumb { width: 28px; height: 28px; }
   .rail .rail-text { display: grid; }
   .rail-detail { display: none; }
-  .rail-foot { display: flex; border: 0; padding: var(--space-2) var(--gutter) var(--space-2) 0; }
   /* A strip of its own, part of the stage rather than the top bar above it. */
   .rail, .rail.is-full { background: var(--upholstery); border-top: 1px solid var(--line); }
   .rail-list { padding-inline: max(var(--gutter), env(safe-area-inset-left)) var(--space-2); }
@@ -1255,7 +1254,6 @@ main.page:has(.media-room) { max-width: 1920px; }
   .rail.is-managing .rail-detail { display: block; }
   .rail.is-managing .rail-actions { display: flex; }
   .rail.is-managing .rail-actions .icon-btn { width: 40px; height: 40px; }
-  .rail.is-managing .rail-foot { display: none; }
 }
 
 /* ---------- camera over a stream ---------- */
@@ -1315,10 +1313,6 @@ main.page:has(.media-room) { max-width: 1920px; }
 .cam-overlay-actions .icon-btn svg { width: 16px; height: 16px; }
 .cam-overlay:hover .cam-overlay-actions, .cam-overlay:focus-within .cam-overlay-actions { opacity: 1; }
 @media (hover: none) { .cam-overlay-actions, .cam-overlay .cam-overlay-resize { opacity: 1; } }
-.camera-ctl { display: grid; gap: var(--space-2); justify-items: center; }
-.rail.is-open .camera-ctl { justify-items: stretch; }
-.rail.is-open .camera-ctl .btn { width: 100%; justify-content: center; }
-.camera-ctl .field-error { font-size: 12px; margin: 0; }
 
 /* ---------- soundboard ---------- */
 .soundboard, .tts-pop { position: relative; }
@@ -1385,8 +1379,8 @@ main.page:has(.media-room) { max-width: 1920px; }
 /* Phones: the button isn't at the screen's edge, so the panel spans the stage bar instead. */
 @media (max-width: 600px) {
   .stage-bar { position: relative; }
-  .soundboard, .tts-pop { position: static; }
-  .sound-panel { left: var(--gutter); right: var(--gutter); width: auto; bottom: calc(100% + 8px); }
+  .soundboard, .tts-pop, .my-controls .go-live { position: static; }
+  .sound-panel, .my-controls .golive-panel { left: var(--gutter); right: var(--gutter); width: auto; bottom: calc(100% + 8px); }
 }
 /* Text to speech: the line being said, under the top bar, for as long as it plays. */
 .tts-captions {

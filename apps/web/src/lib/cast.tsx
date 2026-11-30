@@ -1,13 +1,14 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { FlipHorizontal2, VideoOff } from "lucide-react";
 import {
-  ConnectionState, createLocalScreenTracks, createLocalVideoTrack, LocalTrack, Room, RoomEvent, supportsAV1, Track,
+  ConnectionState, createLocalScreenTracks, createLocalVideoTrack, LocalTrack, Room, RoomEvent, Track,
   type LocalTrackPublication, type LocalVideoTrack, type Participant, type RemoteTrackPublication, type TrackPublication,
 } from "livekit-client";
 import type { Session } from "@friends/shared";
 import { api, ApiError, can } from "./api";
 import { usePlayer } from "./player";
 import { useSite } from "./site";
+import { touchOnly } from "./touch";
 
 /** Go-live quality modes. Bitrate is the top layer; viewers on weaker connections get the lower layers. */
 export interface StreamMode {
@@ -130,66 +131,26 @@ async function sendCameraFlip(identity: string, flip: boolean): Promise<boolean>
 }
 
 /** Camera quality, picked in Preferences and read each time you turn your camera on. */
-export interface CameraQuality { id: string; label: string; width: number; height: number; fps: number; kbps: number }
+export interface CameraQuality { id: "high" | "low"; label: string; detail: string; width: number; height: number; fps: number; kbps: number }
 export const CAMERA_QUALITIES: CameraQuality[] = [
-  { id: "720p30", label: "720p · 30 fps · 1.5 Mbps", width: 1280, height: 720, fps: 30, kbps: 1500 },
-  { id: "720p60", label: "720p · 60 fps · 2.5 Mbps", width: 1280, height: 720, fps: 60, kbps: 2500 },
-  { id: "1080p30", label: "1080p · 30 fps · 3 Mbps", width: 1920, height: 1080, fps: 30, kbps: 3000 },
-  { id: "1080p60", label: "1080p · 60 fps · 4.5 Mbps", width: 1920, height: 1080, fps: 60, kbps: 4500 },
-  { id: "2160p30", label: "4K · 30 fps · 10 Mbps", width: 3840, height: 2160, fps: 30, kbps: 10000 },
+  { id: "high", label: "High", detail: "1080p · 30 fps", width: 1920, height: 1080, fps: 30, kbps: 3000 },
+  { id: "low", label: "Low", detail: "720p · 30 fps", width: 1280, height: 720, fps: 30, kbps: 1500 },
 ];
 const CAMERA_QUALITY_KEY = "cameraQuality";
-const DEFAULT_CAMERA_QUALITY = "1080p30";
 export function savedCameraQuality(): CameraQuality {
-  let id = DEFAULT_CAMERA_QUALITY;
+  let id: string | null = null;
   try {
-    id = localStorage.getItem(CAMERA_QUALITY_KEY) ?? id;
+    id = localStorage.getItem(CAMERA_QUALITY_KEY);
   } catch {
     /* default */
   }
-  return CAMERA_QUALITIES.find((q) => q.id === id) ?? CAMERA_QUALITIES.find((q) => q.id === DEFAULT_CAMERA_QUALITY)!;
+  // Older picks were exact modes ("720p30", "1080p60", ...): 720p ones are Low, the rest High.
+  if (id?.startsWith("720")) id = "low";
+  return CAMERA_QUALITIES.find((q) => q.id === id) ?? CAMERA_QUALITIES[0]!;
 }
-export function saveCameraQuality(id: string) {
+export function saveCameraQuality(id: CameraQuality["id"]) {
   try {
     localStorage.setItem(CAMERA_QUALITY_KEY, id);
-  } catch {
-    /* this visit only */
-  }
-}
-
-/** Camera codec, picked in Preferences. VP8 works everywhere; with the others, a VP8 copy is kept ready for
- * viewers whose browser can't play them. */
-export type CameraCodec = "vp8" | "h264" | "av1";
-export const CAMERA_CODECS: { id: CameraCodec; label: string }[] = [
-  { id: "vp8", label: "VP8" },
-  { id: "h264", label: "H.264" },
-  { id: "av1", label: "AV1" },
-];
-const CAMERA_CODEC_KEY = "cameraCodec";
-/** This browser can send the codec. LiveKit won't send AV1 from Firefox or Safari. */
-export function canSendCodec(c: CameraCodec): boolean {
-  if (c === "vp8") return true;
-  if (c === "av1") return supportsAV1();
-  try {
-    return !!RTCRtpSender.getCapabilities?.("video")?.codecs.some((x) => x.mimeType.toLowerCase() === "video/h264");
-  } catch {
-    return false;
-  }
-}
-/** The codec you picked, or VP8 when there's none or this browser can't send it. */
-export function savedCameraCodec(): CameraCodec {
-  let c: string | null = null;
-  try {
-    c = localStorage.getItem(CAMERA_CODEC_KEY);
-  } catch {
-    /* default */
-  }
-  const found = CAMERA_CODECS.find((x) => x.id === c)?.id;
-  return found && canSendCodec(found) ? found : "vp8";
-}
-export function saveCameraCodec(c: CameraCodec) {
-  try {
-    localStorage.setItem(CAMERA_CODEC_KEY, c);
   } catch {
     /* this visit only */
   }
@@ -534,7 +495,6 @@ export function CastProvider({ session, children }: { session: Session; children
     if (!room) return setCamError("Not connected to the stage yet. Try again in a moment.");
     setCamBusy(true);
     const q = savedCameraQuality();
-    const codec = savedCameraCodec();
     const enc = { maxBitrate: q.kbps * 1000, maxFramerate: q.fps };
     let t: LocalVideoTrack;
     try {
@@ -549,12 +509,8 @@ export function CastProvider({ session, children }: { session: Session; children
         name: "camera",
         source: Track.Source.Camera,
         simulcast: false,
-        videoCodec: codec,
+        videoCodec: "vp8",
         videoEncoding: enc,
-        // Viewers who can't play H.264 or AV1 get VP8 instead.
-        backupCodec: codec === "vp8" ? false : { codec: "vp8", encoding: enc },
-        // AV1 would otherwise encode three sizes at once; one is all that's sent.
-        scalabilityMode: codec === "av1" ? "L1T3" : undefined,
       });
     } catch {
       t.stop();
@@ -565,7 +521,7 @@ export function CastProvider({ session, children }: { session: Session; children
     setCamOn(true);
     setCamBusy(false);
     void setCameraLayout(room.localParticipant.identity, savedLayout()); // where you left it last time
-    void sendCameraFlip(room.localParticipant.identity, savedFlip());
+    void sendCameraFlip(room.localParticipant.identity, touchOnly && savedFlip()); // flipping is a phone thing
     // Unplugged, or taken by another app.
     t.mediaStreamTrack.addEventListener("ended", () => {
       if (camTrack.current === t) void stopCamera();
@@ -950,7 +906,7 @@ function CameraOverlay({ stream, controls }: { stream: Stream; controls: boolean
               onPointerDown={resize} onKeyDown={sizeKeys} onDoubleClick={() => commit({ x, y, size: DEFAULT_LAYOUT.size })} />
           )}
           <div className="cam-overlay-actions">
-            {stream.cameraLocal && (
+            {stream.cameraLocal && touchOnly && (
               <button className="icon-btn" aria-label="Flip camera" aria-pressed={cast.camera.flipped} data-tip="Flip camera for everyone"
                 onClick={() => cast.camera.setFlipped(!cast.camera.flipped)}><FlipHorizontal2 aria-hidden /></button>
             )}
