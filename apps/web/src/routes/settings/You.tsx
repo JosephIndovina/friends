@@ -64,9 +64,10 @@ export function Preferences() {
           <button className="btn btn-quiet btn-s" disabled={!viewCount} onClick={() => { p.clearViewOverrides(); toast("Cleared per-track views."); }}>Clear</button>
         </Row>
         <Row label="Camera quality" hint="Higher settings use more upload. Changes apply the next time you turn your camera on.">
-          <Segmented name="camera-quality" label="Camera quality" value={camQuality}
-            options={CAMERA_QUALITIES.map((q) => ({ value: q.id, label: q.label }))}
-            onChange={(v) => { setCamQuality(v); saveCameraQuality(v); }} />
+          <select className="select" aria-label="Camera quality" value={camQuality}
+            onChange={(e) => { setCamQuality(e.target.value); saveCameraQuality(e.target.value); }}>
+            {CAMERA_QUALITIES.map((q) => <option key={q.id} value={q.id}>{q.label}</option>)}
+          </select>
         </Row>
       </section>
     </div>

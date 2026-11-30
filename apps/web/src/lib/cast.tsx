@@ -132,9 +132,11 @@ async function sendCameraFlip(identity: string, flip: boolean): Promise<boolean>
 /** Camera quality, picked in Preferences and read each time you turn your camera on. */
 export interface CameraQuality { id: string; label: string; width: number; height: number; fps: number; kbps: number }
 export const CAMERA_QUALITIES: CameraQuality[] = [
-  { id: "720p30", label: "720p 30", width: 1280, height: 720, fps: 30, kbps: 1500 },
-  { id: "1080p30", label: "1080p 30", width: 1920, height: 1080, fps: 30, kbps: 3000 },
-  { id: "1080p60", label: "1080p 60", width: 1920, height: 1080, fps: 60, kbps: 4500 },
+  { id: "720p30", label: "720p · 30 fps · 1.5 Mbps", width: 1280, height: 720, fps: 30, kbps: 1500 },
+  { id: "720p60", label: "720p · 60 fps · 2.5 Mbps", width: 1280, height: 720, fps: 60, kbps: 2500 },
+  { id: "1080p30", label: "1080p · 30 fps · 3 Mbps", width: 1920, height: 1080, fps: 30, kbps: 3000 },
+  { id: "1080p60", label: "1080p · 60 fps · 4.5 Mbps", width: 1920, height: 1080, fps: 60, kbps: 4500 },
+  { id: "2160p30", label: "4K · 30 fps · 10 Mbps", width: 3840, height: 2160, fps: 30, kbps: 10000 },
 ];
 const CAMERA_QUALITY_KEY = "cameraQuality";
 const DEFAULT_CAMERA_QUALITY = "1080p30";
