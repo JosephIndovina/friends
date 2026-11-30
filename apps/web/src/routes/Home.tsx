@@ -7,7 +7,7 @@ import { Feed } from "../components/posts/Feed";
 import { PresenceStack } from "../components/PresenceStack";
 import { MeLink } from "../components/Shell";
 import { GoLive } from "../components/stage/GoLive";
-import { CameraButton, EndButton, fitGrid, StageRail, StageTile, type StageSource } from "../components/stage/Sources";
+import { CameraButton, EndButton, fitGrid, useMedia, StageRail, StageTile, type StageSource } from "../components/stage/Sources";
 import { StreamVideo, useCast, useStreamHandoff } from "../lib/cast";
 import { LyricsView } from "../components/music/LyricsView";
 import { PlaylistsPanel, SaveToPlaylist } from "../components/music/Playlists";
@@ -242,7 +242,19 @@ export function Home({ session }: { session: Session }) {
   };
   const streamsOnStage = cast.streams.some((st) => visible.some((x) => x.id === st.id));
   const showStats = statsPref === "on" && streamsOnStage;
-  const showRail = sources.length > 0;
+  // Yours, like a call's controls: camera, Go live, soundboard and text to speech. At the foot of the sidebar, level
+  // with the stage bar's buttons; on phones, at the start of the stage bar.
+  const phone = useMedia("(max-width: 860px)");
+  const myControls = (
+    <>
+      <CameraButton />
+      <GoLive icon />
+      <Soundboard session={session} />
+      <Speak />
+    </>
+  );
+  const hasControls = cast.camera.allowed || (cast.canStream && cast.supported) || sounds.enabled;
+  const showRail = sources.length > 0 || (!phone && hasControls);
 
   // Grid sizing: tiles as large as the stage allows (the window height, or the screen in full screen).
   const [box, setBox] = useState({ w: 0, h: typeof window === "undefined" ? 800 : window.innerHeight });
@@ -262,6 +274,7 @@ export function Home({ session }: { session: Session }) {
   const [bars, setBars] = useState(THEATRE_CHROME);
   // The rail's foot matches the stage bar's height so their top edges line up.
   const [barH, setBarH] = useState(0);
+  const [ctlY, setCtlY] = useState(30);
   useEffect(() => {
     const main = screen?.parentElement;
     if (!main) return;
@@ -271,7 +284,14 @@ export function Home({ session }: { session: Session }) {
         if (el !== screen && !["fixed", "absolute"].includes(getComputedStyle(el).position)) h += el.offsetHeight;
       }
       setBars(h);
-      setBarH((main.querySelector(":scope > .stage-bar") as HTMLElement | null)?.offsetHeight ?? 0);
+      const bar = main.querySelector(":scope > .stage-bar") as HTMLElement | null;
+      setBarH(bar?.offsetHeight ?? 0);
+      // How far the middle of the bar's buttons sits above the bar's bottom edge: the sidebar's foot lines up with it.
+      const btns = bar?.querySelector(".stage-buttons") as HTMLElement | null;
+      if (bar && btns) {
+        const b = bar.getBoundingClientRect(), r = btns.getBoundingClientRect();
+        setCtlY(Math.round(b.bottom - (r.top + r.height / 2)));
+      }
     };
     const ro = new ResizeObserver(measure);
     const watch = () => {
@@ -374,11 +394,12 @@ export function Home({ session }: { session: Session }) {
 
   return (
     <>
-      <div className={`room media-room${theatre === "on" ? " is-theatre" : ""}`} style={{ "--stage-bars": `${bars}px`, "--stage-bar-h": `${barH}px` } as React.CSSProperties}>
+      <div className={`room media-room${theatre === "on" ? " is-theatre" : ""}`} style={{ "--stage-bars": `${bars}px`, "--stage-bar-h": `${barH}px`, "--stage-ctl-y": `${ctlY}px` } as React.CSSProperties}>
           <section className={`stage${showRail ? " has-rail" : ""}`} aria-label="Stage">
             {showRail && (
               <StageRail sources={sources} focused={new Set(picked.map((x) => x.id))} all={layout === "grid"} onToggle={toggleFocus} onAll={clearFocus}
-                open={railOpen === "on"} setOpen={(o) => setRailOpen(o ? "on" : "off")} full={full} theatre={theatre === "on"} />
+                open={railOpen === "on"} setOpen={(o) => setRailOpen(o ? "on" : "off")} full={full} theatre={theatre === "on"}
+                controls={hasControls ? myControls : undefined} />
             )}
             <div className="stage-main">
             <div ref={setScreen} className={`stage-screen player-screen${music && playerFocused ? " is-music" : ""}${tiled ? " is-grid" : ""}${full ? " is-full" : ""}`}>
@@ -439,13 +460,8 @@ export function Home({ session }: { session: Session }) {
                   onSeek={(sec) => act(mediaAction("media:screen:seek", { id: focusedScreen.item.id, position: sec }))} />
               )}
               <div className="stage-bar-row">
-                {/* Yours, like a call's controls: camera, go live, soundboard and text to speech, at the bottom left. */}
-                <div className="my-controls">
-                  <CameraButton />
-                  <GoLive icon />
-                  <Soundboard session={session} />
-                  <Speak />
-                </div>
+                {/* Phones have no sidebar foot, so your controls lead the stage bar. */}
+                {phone && <div className="my-controls">{myControls}</div>}
                 {bar === "player" && now && (
                   <div className="bar-transport">
                     {playPause(now.playing, () => void act(now.playing ? mediaAction("media:pause", { position: pos }) : mediaAction("media:play")))}
@@ -502,11 +518,6 @@ export function Home({ session }: { session: Session }) {
                     </>
                   )}
                   <div className="stage-buttons">
-                    {/* Stop the stream you're watching: yours, or anyone's for moderators (asks first). */}
-                    {bar === "stream" && (() => {
-                      const x = sources.find((y) => y.id === focusId);
-                      return x?.end ? <EndButton source={x} /> : null;
-                    })()}
                     {bar === "stream" && focusedStream?.camera && (() => {
                       const shown = !cast.hiddenCameras.has(focusedStream.userId);
                       return (

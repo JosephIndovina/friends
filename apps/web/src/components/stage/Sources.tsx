@@ -42,7 +42,7 @@ export interface StageSource {
  * and the rest sit in the strip below. "All" clears focus, back to the grid. Going live sits at the foot.
  */
 /** True while the media query matches (e.g. the phone layout). */
-function useMedia(query: string) {
+export function useMedia(query: string) {
   const [match, setMatch] = useState(() => typeof window !== "undefined" && window.matchMedia(query).matches);
   useEffect(() => {
     const mq = window.matchMedia(query);
@@ -54,7 +54,7 @@ function useMedia(query: string) {
   return match;
 }
 
-export function StageRail({ sources, focused, all, onToggle, onAll, open: railOpen, setOpen, full, theatre }: {
+export function StageRail({ sources, focused, all, onToggle, onAll, open: railOpen, setOpen, full, theatre, controls }: {
   sources: StageSource[];
   /** the focused sources */
   focused: ReadonlySet<string>;
@@ -70,6 +70,8 @@ export function StageRail({ sources, focused, all, onToggle, onAll, open: railOp
   full?: boolean;
   /** theatre mode hides the top bar, so the open rail's header carries the wordmark instead of "Sources" */
   theatre?: boolean;
+  /** your camera, Go live, soundboard and text to speech, at the foot (not on phones: those sit in the stage bar) */
+  controls?: React.ReactNode;
 }) {
   const shown = sources.filter((s) => s.on).length;
   // Phones show the sources as a row of chips. Edit turns the row into a list with each source's
@@ -142,6 +144,8 @@ export function StageRail({ sources, focused, all, onToggle, onAll, open: railOp
             {managing ? "Done" : <><SlidersHorizontal aria-hidden />Edit</>}
           </button>
         )}
+
+        {!phone && controls && <div className="rail-foot">{controls}</div>}
 
       </div>
     </nav>
