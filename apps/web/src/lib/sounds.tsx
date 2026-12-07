@@ -307,8 +307,6 @@ export const SOUND_ERRORS: Record<string, string> = {
   offline: "Not connected. Wait a moment and try again.",
   not_found: "That sound was deleted.",
   missing_permission: "You don’t have permission to do that.",
-  board_full: "The soundboard is full. Delete a sound first.",
-  too_many_yours: "You’ve added the most sounds one person can. Delete one of yours first.",
   file_too_large: "That file is too big. Sounds can be up to 50 MB.",
   too_long: "That sound is too long. Sounds can be up to 1 minute.",
   unsupported_type: "That file type isn’t supported. Use MP3, OGG, WAV, M4A or FLAC.",

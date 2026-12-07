@@ -72,11 +72,6 @@ export async function soundRoutes(app: FastifyInstance) {
 
   app.post("/api/sounds", { config: { permission: "sounds.add", rateLimit: { max: 20, timeWindow: "10 minutes" } } }, async (req) => {
     const s = me(req);
-    const total = (db.prepare("SELECT COUNT(*) AS n FROM sounds").get() as { n: number }).n;
-    if (total >= SOUND_LIMITS.total) throw err(409, "board_full");
-    const mine = (db.prepare("SELECT COUNT(*) AS n FROM sounds WHERE owner_id = ?").get(s.user.id) as { n: number }).n;
-    if (mine >= SOUND_LIMITS.perPerson) throw err(409, "too_many_yours");
-
     const file = await req.file();
     if (!file) throw err(400, "no_file");
     const field = (k: string) => {
