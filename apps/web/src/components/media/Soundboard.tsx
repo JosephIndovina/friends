@@ -105,6 +105,7 @@ export function Soundboard({ session }: { session: Session }) {
   const [open, setOpen] = useState(false);
   const [adding, setAdding] = useState(false);
   const [deleting, setDeleting] = useState<Sound | null>(null);
+  const [query, setQuery] = useState("");
   const root = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   // One tooltip for the whole board, placed in the panel so the grid's scrolling can't clip it.
@@ -113,6 +114,7 @@ export function Soundboard({ session }: { session: Session }) {
   useEffect(() => {
     if (!open) {
       setTip(null);
+      setQuery("");
       setAdding(false);
       setDeleting(null);
       return;
@@ -133,6 +135,8 @@ export function Soundboard({ session }: { session: Session }) {
   const canAdd = can(session, "sounds.add");
   const canDelete = (s: Sound) => (s.addedBy.id === me && canAdd) || can(session, "playback.moderate");
   const list = sounds.list ?? [];
+  const q = query.trim().toLowerCase();
+  const shown = q ? list.filter((s) => s.name.toLowerCase().includes(q)) : list;
 
   const remove = async (s: Sound) => {
     setDeleting(null);
@@ -175,14 +179,19 @@ export function Soundboard({ session }: { session: Session }) {
             <>
               {sounds.list && list.length === 0 && <p className="block-note">No sounds yet.</p>}
               {list.length > 0 && (
+                <input className="input sound-search" type="search" placeholder="Search" aria-label="Search sounds" value={query}
+                  autoFocus={matchMedia("(hover: hover)").matches} onChange={(e) => { setQuery(e.target.value); setTip(null); }} />
+              )}
+              {list.length > 0 && shown.length === 0 && <p className="block-note">No matches.</p>}
+              {shown.length > 0 && (
                 <ul className="sound-grid" onScroll={() => setTip(null)}>
                   <li className="sound-cell">
                     <button className="sound-btn sound-random" aria-label="Random" {...tipProps("Random")}
-                      onClick={() => void play(list[Math.floor(Math.random() * list.length)]!)}>
+                      onClick={() => void play(shown[Math.floor(Math.random() * shown.length)]!)}>
                       <Shuffle aria-hidden />
                     </button>
                   </li>
-                  {list.map((s) => (
+                  {shown.map((s) => (
                     <li key={s.id} className="sound-cell">
                       <button className="sound-btn" aria-label={s.name} {...tipProps(s.name, `Added by ${s.addedBy.name}`)} onClick={() => void play(s)}>
                         {s.emoji ? <span className="sound-emoji" aria-hidden>{s.emoji}</span>

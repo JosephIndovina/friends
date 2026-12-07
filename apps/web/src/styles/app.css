@@ -1352,8 +1352,8 @@ main.page:has(.media-room) { max-width: 1920px; }
 .sound-head h2 { margin: 0; }
 /* Square emoji tiles; the padding leaves room for each tile's delete badge, so nothing pokes out sideways. */
 .stack-panel .sound-grid {
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: var(--space-2);
-  max-height: min(50vh, 22rem); overflow-x: hidden; padding: 7px; margin: -7px;
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-2);
+  max-height: min(50vh, 24rem); overflow-x: hidden; padding: 7px; margin: -7px;
 }
 .stack-panel .sound-cell { display: block; position: relative; }
 .sound-btn {
@@ -1364,9 +1364,10 @@ main.page:has(.media-room) { max-width: 1920px; }
 }
 .sound-btn:hover { background: var(--surface-strong); border-color: color-mix(in oklab, var(--ink) 22%, transparent); }
 .sound-btn:active { scale: 0.96; }
-.sound-emoji { font-size: 1.5rem; line-height: 1; }
+.sound-emoji { font-size: 2rem; line-height: 1; }
 .sound-initial { line-height: 1; color: var(--mute); }
-.sound-random svg { width: 20px; height: 20px; }
+.sound-random svg { width: 24px; height: 24px; }
+.sound-search { width: 100%; margin-bottom: var(--space-3); }
 .sound-tip {
   position: absolute; z-index: 80; translate: -50% calc(-100% - 8px); display: grid; justify-items: center; pointer-events: none;
   padding: 5px 9px; border-radius: var(--radius-s); background: var(--ink); color: var(--on-ink);
