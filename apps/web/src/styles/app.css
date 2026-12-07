@@ -1028,6 +1028,7 @@ a.role-main:hover .person-name { text-decoration: underline; text-underline-offs
     var(--ground) !important;
 }
 .stage-grid { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; align-content: center; max-width: 100%; }
+.stage-grid { position: relative; }
 .stage-grid .tile { flex: none; }
 .tile { position: relative; overflow: hidden; background: #000; }
 .tile-media { position: absolute; inset: 0; }
@@ -1146,14 +1147,23 @@ a.role-main:hover .person-name { text-decoration: underline; text-underline-offs
 .mode-label { font-weight: 650; }
 .mode .quiet { font-size: var(--step--1); }
 .custom-mode { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: end; }
-.stream-main { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
+.stream-main { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: transparent; }
 .stream-thumb { width: 100%; height: 100%; object-fit: cover; background: #000; }
 .stream-waiting { display: grid; place-items: center; color: rgb(255 255 255 / 0.7); font-size: var(--step--1); background: #000; }
 /* A microphone with no picture: the speaker's avatar, centred. */
 .stream-voice { display: grid; place-items: center; background: #000; width: 100%; height: 100%; }
 .stream-voice img, .stream-voice-initial { width: min(30%, 160px); aspect-ratio: 1; border-radius: 50%; object-fit: cover; }
 .stream-voice-initial { display: grid; place-items: center; background: var(--surface-strong); color: var(--ink); font-size: var(--step-3); font-weight: 700; }
-.player-screen:has(.stream-main) { background: #000; }
+/* A stream shown large: the picture at its own shape, with the stage's background around it rather than black bars. */
+.player-screen:has(.stream-main) {
+  background: radial-gradient(60% 70% at 50% 55%, color-mix(in oklab, var(--glow) 34%, transparent), transparent 70%), color-mix(in oklab, var(--ground) 55%, transparent);
+}
+@media (min-width: 861px) { .is-theatre .player-screen:has(.stream-main):not(.is-full) { background: var(--theatre-bg); } }
+.player-screen.is-full:has(.stream-main) {
+  background: radial-gradient(60% 70% at 50% 55%, color-mix(in oklab, var(--glow) 34%, transparent), transparent 70%), var(--ground) !important;
+}
+@media (max-width: 860px) { .player-screen:has(.stream-main) { background: transparent !important; } }
+.stats-frame { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
 /* Stream stats overlay: over the picture, top-left, never in the way of clicks. */
 .stream-stats {
   position: absolute; top: 10px; left: 10px; z-index: 2; margin: 0; padding: 8px 10px; max-width: calc(100% - 20px);
@@ -1347,13 +1357,15 @@ main.page:has(.media-room) { max-width: 1920px; }
 
 /* ---------- soundboard ---------- */
 .soundboard, .tts-pop { position: relative; }
-.sound-panel { top: auto; bottom: calc(100% + 8px); right: -8px; width: min(24rem, calc(100vw - 32px)); z-index: 70; }
-.sound-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-3); }
+/* Small, like a call app's soundboard: four small tiles to a row. Wider while adding a sound, for the form. */
+.sound-panel { top: auto; bottom: calc(100% + 8px); right: -8px; width: 13.5rem; padding: var(--space-3); z-index: 70; }
+.sound-panel.is-adding { width: min(20rem, calc(100vw - 32px)); }
+.sound-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-2); }
 .sound-head h2 { margin: 0; }
 /* Square emoji tiles; the padding leaves room for each tile's delete badge, so nothing pokes out sideways. */
 .stack-panel .sound-grid {
-  display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-2);
-  max-height: min(50vh, 24rem); overflow-x: hidden; padding: 7px; margin: -7px;
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
+  max-height: min(50vh, 15rem); overflow-x: hidden; padding: 7px; margin: -7px;
 }
 .stack-panel .sound-cell { display: block; position: relative; }
 .sound-btn {
@@ -1364,10 +1376,18 @@ main.page:has(.media-room) { max-width: 1920px; }
 }
 .sound-btn:hover { background: var(--surface-strong); border-color: color-mix(in oklab, var(--ink) 22%, transparent); }
 .sound-btn:active { scale: 0.96; }
-.sound-emoji { font-size: 2rem; line-height: 1; }
+.sound-emoji { font-size: 1.3rem; line-height: 1; }
 .sound-initial { line-height: 1; color: var(--mute); }
-.sound-random svg { width: 24px; height: 24px; }
-.sound-search { width: 100%; margin-bottom: var(--space-3); }
+.sound-random svg { width: 17px; height: 17px; }
+.sound-search { position: relative; margin-bottom: var(--space-2); }
+.sound-search .input { width: 100%; padding-right: 32px; }
+.sound-search .input::-webkit-search-cancel-button { display: none; }
+.sound-search-clear {
+  position: absolute; top: 50%; right: 4px; translate: 0 -50%; width: 26px; height: 26px; display: grid; place-items: center; padding: 0;
+  border: 0; border-radius: 50%; background: none; color: var(--mute); cursor: pointer;
+}
+.sound-search-clear:hover { color: var(--ink); background: var(--surface-strong); }
+.sound-search-clear svg { width: 15px; height: 15px; }
 .sound-tip {
   position: absolute; z-index: 80; translate: -50% calc(-100% - 8px); pointer-events: none;
   padding: 5px 9px; border-radius: var(--radius-s); background: var(--ink); color: var(--on-ink);
@@ -1376,11 +1396,11 @@ main.page:has(.media-room) { max-width: 1920px; }
 }
 @keyframes sound-tip-in { from { opacity: 0; translate: -50% calc(-100% - 4px); } }
 .sound-del {
-  position: absolute; top: -6px; right: -6px; width: 22px; height: 22px; display: grid; place-items: center; padding: 0;
+  position: absolute; top: -6px; right: -6px; width: 18px; height: 18px; display: grid; place-items: center; padding: 0;
   border-radius: 50%; border: 1px solid var(--line); background: var(--upholstery); color: var(--mute); cursor: pointer;
   opacity: 0; transition: opacity 0.12s var(--ease-out);
 }
-.sound-del svg { width: 13px; height: 13px; }
+.sound-del svg { width: 11px; height: 11px; }
 .sound-del:hover { color: var(--danger); }
 .sound-cell:hover .sound-del, .sound-del:focus-visible { opacity: 1; }
 @media (hover: none) { .sound-del { opacity: 1; } }
@@ -1424,7 +1444,8 @@ main.page:has(.media-room) { max-width: 1920px; }
 @media (max-width: 600px) {
   .stage-bar { position: relative; }
   .soundboard, .tts-pop, .my-controls .go-live { position: static; }
-  .sound-panel, .my-controls .golive-panel { left: var(--gutter); right: var(--gutter); width: auto; bottom: calc(100% + 8px); }
+  .my-controls .golive-panel, .sound-panel.is-adding { left: var(--gutter); right: var(--gutter); width: auto; bottom: calc(100% + 8px); }
+  .sound-panel { left: var(--gutter); right: auto; bottom: calc(100% + 8px); }
 }
 /* Text to speech: the line being said, under the top bar, for as long as it plays. */
 .tts-captions {

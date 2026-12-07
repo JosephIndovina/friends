@@ -108,6 +108,7 @@ export function Soundboard({ session }: { session: Session }) {
   const [query, setQuery] = useState("");
   const root = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
+  const search = useRef<HTMLInputElement>(null);
   // One tooltip for the whole board, placed in the panel so the grid's scrolling can't clip it.
   const [tip, setTip] = useState<{ name: string; x: number; y: number } | null>(null);
 
@@ -168,19 +169,24 @@ export function Soundboard({ session }: { session: Session }) {
         <AudioLines aria-hidden />
       </button>
       {open && (
-        <div ref={panel} className="stack-panel sound-panel" role="dialog" aria-label="Soundboard">
+        <div ref={panel} className={`stack-panel sound-panel${adding ? " is-adding" : ""}`} role="dialog" aria-label="Soundboard">
           <div className="sound-head">
             <h2>Soundboard</h2>
             {canAdd && !adding && (
-              <button className="btn btn-quiet btn-s" onClick={() => { setAdding(true); setDeleting(null); setTip(null); }}><Plus aria-hidden />Add sound</button>
+              <button className="btn btn-quiet btn-s" onClick={() => { setAdding(true); setDeleting(null); setTip(null); }}><Plus aria-hidden />Add</button>
             )}
           </div>
           {adding ? <AddSound onDone={() => setAdding(false)} /> : (
             <>
               {sounds.list && list.length === 0 && <p className="block-note">No sounds yet.</p>}
               {list.length > 0 && (
-                <input className="input sound-search" type="search" placeholder="Search" aria-label="Search sounds" value={query}
-                  autoFocus={matchMedia("(hover: hover)").matches} onChange={(e) => { setQuery(e.target.value); setTip(null); }} />
+                <div className="sound-search">
+                  <input ref={search} className="input" type="search" placeholder="Search" aria-label="Search sounds" value={query}
+                    autoFocus={matchMedia("(hover: hover)").matches} onChange={(e) => { setQuery(e.target.value); setTip(null); }} />
+                  {query && (
+                    <button type="button" className="sound-search-clear" aria-label="Clear search" onClick={() => { setQuery(""); search.current?.focus(); }}><X aria-hidden /></button>
+                  )}
+                </div>
               )}
               {list.length > 0 && shown.length === 0 && <p className="block-note">No matches.</p>}
               {shown.length > 0 && (

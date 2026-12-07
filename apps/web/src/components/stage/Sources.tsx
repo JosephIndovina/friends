@@ -290,15 +290,79 @@ export function StageTile({ source, focused, onFocus, controls, style, children 
   );
 }
 
-/** Best fit for n 16:9 tiles in a W×H box: the column count that makes each tile largest. */
-export function fitGrid(n: number, W: number, H: number, gap: number): { cols: number; w: number; h: number } {
-  if (n <= 0 || W <= 0) return { cols: 1, w: 0, h: 0 };
-  if (W < 600) return { cols: 1, w: Math.floor(W), h: Math.floor((W * 9) / 16) }; // phones: stack
-  let best = { cols: 1, w: 0, h: 0 };
-  for (let cols = 1; cols <= n; cols++) {
-    const rows = Math.ceil(n / cols);
-    const w = Math.floor(Math.min((W - gap * (cols - 1)) / cols, ((H - gap * (rows - 1)) / rows) * (16 / 9)));
-    if (w > best.w) best = { cols, w, h: Math.floor((w * 9) / 16) };
+export type GridBox = { x: number; y: number; w: number; h: number };
+export type Grid = { width: number; height: number; boxes: GridBox[] };
+
+/** Lays out tiles of the given shapes (width ÷ height), in order, in rows of one height, each row centred. */
+function place(rows: number[][], ratios: number[], h: number, gap: number): Grid {
+  const widths = rows.map((r) => r.reduce((t, i) => t + Math.floor(h * ratios[i]!), 0) + gap * (r.length - 1));
+  const width = Math.max(0, ...widths);
+  const boxes: GridBox[] = [];
+  rows.forEach((r, ri) => {
+    let x = Math.floor((width - widths[ri]!) / 2);
+    for (const i of r) {
+      const w = Math.floor(h * ratios[i]!);
+      boxes[i] = { x, y: ri * (h + gap), w, h };
+      x += w + gap;
+    }
+  });
+  return { width, height: rows.length * h + gap * (rows.length - 1), boxes };
+}
+
+/** Rows of a given height, filled left to right until the next tile won't fit. */
+export function flowGrid(ratios: number[], W: number, h: number, gap: number): Grid {
+  const rows: number[][] = [];
+  let used = Infinity;
+  ratios.forEach((r, i) => {
+    const w = Math.floor(h * r);
+    if (used + gap + w > W) { rows.push([i]); used = w; }
+    else { rows[rows.length - 1]!.push(i); used += gap + w; }
+  });
+  return place(rows, ratios, h, gap);
+}
+
+/** Best fit for tiles of the given shapes in a W×H box: each at its own shape (no bars), all in rows of one height,
+ * splitting into rows so the tiles come out largest. */
+export function fitGrid(ratios: number[], W: number, H: number, gap: number): Grid {
+  const n = ratios.length;
+  if (n <= 0 || W <= 0) return { width: 0, height: 0, boxes: [] };
+  if (W < 600) {
+    // Phones: stack, each as wide as the screen (narrower if it would be taller than the stage).
+    const boxes: GridBox[] = [];
+    let y = 0;
+    for (const r of ratios) {
+      const w = Math.floor(Math.min(W, Math.max(H, 200) * r));
+      const h = Math.floor(w / r);
+      boxes.push({ x: Math.floor((W - w) / 2), y, w, h });
+      y += h + gap;
+    }
+    return { width: Math.floor(W), height: y - gap, boxes };
   }
-  return best;
+  const heightFor = (rows: number[][]) => Math.min(
+    (H - gap * (rows.length - 1)) / rows.length,
+    ...rows.map((r) => (W - gap * (r.length - 1)) / r.reduce((t, i) => t + ratios[i]!, 0)),
+  );
+  // Every way of breaking the tiles, in order, into rows (few enough to try them all); otherwise even splits.
+  const splits: number[][][] = [];
+  if (n <= 12) {
+    for (let mask = 0; mask < 1 << (n - 1); mask++) {
+      const rows: number[][] = [[0]];
+      for (let i = 1; i < n; i++) (mask & (1 << (i - 1)) ? rows.push([i]) : rows[rows.length - 1]!.push(i));
+      splits.push(rows);
+    }
+  } else {
+    for (let r = 1; r <= n; r++) {
+      const per = Math.ceil(n / r);
+      splits.push(Array.from({ length: Math.ceil(n / per) }, (_, k) => Array.from({ length: Math.min(per, n - k * per) }, (_, j) => k * per + j)));
+    }
+  }
+  // Largest tiles; on a tie, fewer rows, then fuller rows first.
+  let best = splits[0]!;
+  let bestH = heightFor(best);
+  for (const rows of splits.slice(1)) {
+    const h = heightFor(rows);
+    const better = h > bestH + 0.5 || (h > bestH - 0.5 && (rows.length < best.length || (rows.length === best.length && rows[0]!.length > best[0]!.length)));
+    if (better) { best = rows; bestH = h; }
+  }
+  return place(best, ratios, Math.max(0, Math.floor(bestH)), gap);
 }

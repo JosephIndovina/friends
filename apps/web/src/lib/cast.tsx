@@ -260,6 +260,16 @@ function avatarOf(p: Participant): string | null {
 const userOf = (identity: string) => identity.split("#")[0]!;
 const CAN_CAMERA = typeof navigator !== "undefined" && Boolean(navigator.mediaDevices?.getUserMedia);
 const CAMERA_KEY = "cameraDevice";
+/** Each person's stream volume, remembered on this device: their next stream starts where you left it. */
+const VOLUME_KEY = "streamVolumes";
+function loadVolumes(): Record<string, number> {
+  try {
+    const v: unknown = JSON.parse(localStorage.getItem(VOLUME_KEY) ?? "{}");
+    return v && typeof v === "object" ? Object.fromEntries(Object.entries(v).filter(([, n]) => typeof n === "number" && n > 0 && n <= 100)) as Record<string, number> : {};
+  } catch {
+    return {};
+  }
+}
 
 /** Pair screen-share videos with their audio by track name ("screen-2" ↔ "screen-2-audio"). */
 function streamsOf(p: Participant, local: boolean, selfId: string): Stream[] {
@@ -360,7 +370,7 @@ export function CastProvider({ session, children }: { session: Session; children
   const [streams, setStreams] = useState<Stream[]>([]);
   const [canStream, setCanStream] = useState(false);
   const [muted, setMutedSet] = useState<ReadonlySet<string>>(new Set());
-  const [volume, setVolumes] = useState<Record<string, number>>({});
+  const [userVolume, setUserVolume] = useState<Record<string, number>>(loadVolumes);
   const [watching, setWatchingSet] = useState<ReadonlySet<string>>(new Set());
   const [hiddenCameras, setHiddenCameras] = useState<ReadonlySet<string>>(new Set());
   const counter = useRef(0);
@@ -716,7 +726,18 @@ export function CastProvider({ session, children }: { session: Session; children
     else next.delete(userId);
     return next;
   }), []);
-  const setVolume = useCallback((id: string, v: number) => setVolumes((prev) => ({ ...prev, [id]: v })), []);
+  const streamsNow = useRef(streams);
+  streamsNow.current = streams;
+  const setVolume = useCallback((id: string, v: number) => {
+    const userId = streamsNow.current.find((s) => s.id === id)?.userId;
+    if (!userId || v <= 0) return; // 0 is muting, which isn't remembered
+    setUserVolume((prev) => {
+      if (prev[userId] === v) return prev;
+      const next = { ...prev, [userId]: v };
+      try { localStorage.setItem(VOLUME_KEY, JSON.stringify(next)); } catch { /* full or blocked: just this visit */ }
+      return next;
+    });
+  }, []);
   const setWatching = useCallback((id: string, on: boolean) => setWatchingSet((prev) => {
     if (prev.has(id) === on) return prev;
     const next = new Set(prev);
@@ -730,6 +751,12 @@ export function CastProvider({ session, children }: { session: Session; children
     () => camerasAllowed ? streams : streams.filter((s) => s.kind !== "camera").map((s) => (s.camera ? { ...s, camera: null, cameraLocal: false, cameraIdentity: null } : s)),
     [streams, camerasAllowed],
   );
+  // Volumes by stream, from each person's remembered one.
+  const volume = useMemo(() => {
+    const out: Record<string, number> = {};
+    for (const st of shown) if (userVolume[st.userId] !== undefined) out[st.id] = userVolume[st.userId]!;
+    return out;
+  }, [shown, userVolume]);
   const camera = useMemo<CameraCtl>(
     () => ({ allowed: canStream && camerasAllowed && CAN_CAMERA, on: camOn, busy: camBusy, error: camError, set: setCamera, devices: camDevices, deviceId: camDevice, setDevice, facing, switchFacing }),
     [canStream, camerasAllowed, camOn, camBusy, camError, setCamera, camDevices, camDevice, setDevice, facing, switchFacing],
@@ -753,11 +780,13 @@ export function useCast() {
 
 /** A stream's picture, at the quality the streamer chose, with the streamer's camera over it. `camera` is "full"
  * where the overlay has its own controls (shown large), "small" in a grid tile, and "none" for previews. */
-export function StreamVideo({ stream, className, stats, camera = "none" }: {
+export function StreamVideo({ stream, className, stats, camera = "none", onShape }: {
   stream: Stream;
   className?: string;
   stats?: "full" | "compact";
   camera?: "full" | "small" | "none";
+  /** the picture's width ÷ height, once known and whenever it changes */
+  onShape?: (ratio: number) => void;
 }) {
   const el = useRef<HTMLVideoElement>(null);
   const track = stream.video.track;
@@ -767,7 +796,21 @@ export function StreamVideo({ stream, className, stats, camera = "none" }: {
     const v = el.current;
     return () => void track.detach(v);
   }, [track]);
-  const picture = usePicture(el, Boolean(track) && camera !== "none" && Boolean(stream.camera));
+  const shapeTo = useRef(onShape);
+  shapeTo.current = onShape;
+  useEffect(() => {
+    const v = el.current;
+    if (!v || !track) return;
+    const report = () => { if (v.videoWidth && v.videoHeight) shapeTo.current?.(v.videoWidth / v.videoHeight); };
+    report();
+    v.addEventListener("resize", report);
+    v.addEventListener("loadedmetadata", report);
+    return () => {
+      v.removeEventListener("resize", report);
+      v.removeEventListener("loadedmetadata", report);
+    };
+  }, [track]);
+  const picture = usePicture(el, Boolean(track) && ((camera !== "none" && Boolean(stream.camera)) || Boolean(stats)));
   const backCamera = useCast().camera.facing === "environment";
   if (stream.kind === "voice") {
     return (
@@ -783,9 +826,9 @@ export function StreamVideo({ stream, className, stats, camera = "none" }: {
   return (
     <>
       <video ref={el} className={`${className ?? ""}${mirrored ? " is-mirrored" : ""}`} autoPlay playsInline muted />
-      {stats && <StreamStats stream={stream} compact={stats === "compact"} />}
+      {stats && <div className="stats-frame" style={picture ?? undefined}><StreamStats stream={stream} compact={stats === "compact"} /></div>}
       {camera !== "none" && stream.camera && (
-        // The camera sits inside the picture itself, not in the black bars around a stream of another shape.
+        // The camera sits inside the picture itself, not in the space around a stream of another shape.
         <div className="cam-frame" style={picture ?? undefined}>
           <CameraOverlay stream={stream} controls={camera === "full"} />
         </div>

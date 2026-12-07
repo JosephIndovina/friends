@@ -7,7 +7,7 @@ import { Feed } from "../components/posts/Feed";
 import { PresenceStack } from "../components/PresenceStack";
 import { MeLink } from "../components/Shell";
 import { GoLive } from "../components/stage/GoLive";
-import { CameraButton, EndButton, fitGrid, MicButton, useMedia, StageRail, StageTile, type StageSource } from "../components/stage/Sources";
+import { CameraButton, EndButton, fitGrid, flowGrid, MicButton, useMedia, StageRail, StageTile, type StageSource } from "../components/stage/Sources";
 import { StreamVideo, useCast, useStreamHandoff } from "../lib/cast";
 import { LyricsView } from "../components/music/LyricsView";
 import { PlaylistsPanel, SaveToPlaylist } from "../components/music/Playlists";
@@ -310,14 +310,22 @@ export function Home({ session }: { session: Session }) {
   }, [screen]);
   const theatreFit = theatre === "on" && window.innerWidth > 860;
   const gridH = full ? box.h - 2 * GRID_PAD : Math.max(320, theatreFit ? box.h - bars - 2 * GRID_PAD : box.h - PAGE_CHROME);
-  let grid = fitGrid(tiled ? tiles.length : 1, box.w, gridH, GRID_GAP);
+  // Each stream's own shape, from its picture; everything else is 16:9.
+  const [shapes, setShapes] = useState<Record<string, number>>({});
+  const shapeOf = (id: string) => shapes[id] ?? 16 / 9;
+  const setShape = (id: string) => (ratio: number) => {
+    const r = Math.round(ratio * 100) / 100; // a lower quality layer of the same picture rounds to the same shape
+    setShapes((prev) => (prev[id] === r ? prev : { ...prev, [id]: r }));
+  };
+  const ratios = tiled ? tiles.map((x) => (x.on && cast.streams.some((st) => st.id === x.id && st.kind !== "voice") ? shapeOf(x.id) : 16 / 9)) : [16 / 9];
+  let grid = fitGrid(ratios, box.w, gridH, GRID_GAP);
   // YouTube's player must stay at least 200px tall wherever it's visible.
   const youtubeInGrid = (playerOnStage && !hideVideo && now?.item.kind === "youtube") || screens.some((sc) => sc.item.kind === "youtube" && tiles.some((x) => x.on && x.id === sc.item.id));
-  if (tiled && youtubeInGrid && grid.h < 200 && box.w >= 600) {
-    const cols = Math.max(1, Math.floor((box.w + GRID_GAP) / (356 + GRID_GAP)));
-    const w = Math.floor((box.w - GRID_GAP * (cols - 1)) / cols);
-    grid = { cols, w, h: Math.floor((w * 9) / 16) };
-  }
+  if (tiled && youtubeInGrid && (grid.boxes[0]?.h ?? 0) < 200 && box.w >= 600) grid = flowGrid(ratios, box.w, 200, GRID_GAP);
+  const at = (i: number): React.CSSProperties => {
+    const b = grid.boxes[i];
+    return b ? { position: "absolute", left: b.x, top: b.y, width: b.w, height: b.h } : {};
+  };
 
   const tileMedia = (x: StageSource) => {
     if (x.id === "player" && now) {
@@ -331,7 +339,7 @@ export function Home({ session }: { session: Session }) {
     }
     if (screens.some((sc) => sc.item.id === x.id)) return <div ref={screenRef(x.id)} className="player-slot player-slot-passive" />;
     const st = cast.streams.find((c) => c.id === x.id);
-    return st ? <StreamVideo stream={st} className="stream-tile" stats={showStats ? "compact" : undefined} camera="small" /> : null;
+    return st ? <StreamVideo stream={st} className="stream-tile" stats={showStats ? "compact" : undefined} camera="small" onShape={setShape(st.id)} /> : null;
   };
 
   // With several sources tiled, each video controls itself: play, skip and seek sit on its tile, shown on hover.
@@ -414,14 +422,14 @@ export function Home({ session }: { session: Session }) {
                 </div>
               )}
               {offer && (
-                <ul className="stage-grid stage-offer" aria-label="Sources" style={{ width: grid.w }}>
-                  <StageTile source={offer} onFocus={toggleFocus} style={{ width: grid.w, height: grid.h }} />
+                <ul className="stage-grid stage-offer" aria-label="Sources" style={{ width: grid.width, height: grid.height }}>
+                  <StageTile source={offer} onFocus={toggleFocus} style={at(0)} />
                 </ul>
               )}
               {tiled && (
-                <ul className="stage-grid" aria-label={layout === "focus" ? "Focused sources" : "Sources"} style={{ width: grid.cols * grid.w + (grid.cols - 1) * GRID_GAP }}>
-                  {tiles.map((x) => (
-                    <StageTile key={x.id} source={x} focused={layout === "focus"} onFocus={toggleFocus} controls={x.on ? tileControls(x) : undefined} style={{ width: grid.w, height: grid.h }}>{x.on && tileMedia(x)}</StageTile>
+                <ul className="stage-grid" aria-label={layout === "focus" ? "Focused sources" : "Sources"} style={{ width: grid.width, height: grid.height }}>
+                  {tiles.map((x, i) => (
+                    <StageTile key={x.id} source={x} focused={layout === "focus"} onFocus={toggleFocus} controls={x.on ? tileControls(x) : undefined} style={at(i)}>{x.on && tileMedia(x)}</StageTile>
                   ))}
                 </ul>
               )}
@@ -437,7 +445,7 @@ export function Home({ session }: { session: Session }) {
                   {musicView === "lyrics" && <div className="lyrics-col"><LyricsView playback={now} /></div>}
                 </div>
               )}
-              {focusedStream && <StreamVideo stream={focusedStream} className="stream-main" stats={showStats ? "full" : undefined} camera="full" />}
+              {focusedStream && <StreamVideo stream={focusedStream} className="stream-main" stats={showStats ? "full" : undefined} camera="full" onShape={setShape(focusedStream.id)} />}
               {focusedScreen && <div key={focusedScreen.item.id} ref={screenRef(focusedScreen.item.id)} className="player-slot" />}
               {now && playerFocused && <div ref={slotRef} className={hideVideo ? "player-slot player-slot-mini player-slot-hidden" : music ? "player-slot player-slot-mini" : "player-slot"} />}
               {/* The one focused source: clicking it unfocuses it. Music view keeps its own clicks (lyrics scroll). */}
