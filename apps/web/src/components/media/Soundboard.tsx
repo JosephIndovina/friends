@@ -109,7 +109,7 @@ export function Soundboard({ session }: { session: Session }) {
   const root = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   // One tooltip for the whole board, placed in the panel so the grid's scrolling can't clip it.
-  const [tip, setTip] = useState<{ name: string; by?: string; x: number; y: number } | null>(null);
+  const [tip, setTip] = useState<{ name: string; x: number; y: number } | null>(null);
 
   useEffect(() => {
     if (!open) {
@@ -150,15 +150,15 @@ export function Soundboard({ session }: { session: Session }) {
   };
 
   const play = (s: Sound) => sounds.play(s).catch((err) => toast(soundError(err), { kind: "error" }));
-  const showTip = (el: HTMLElement, name: string, by?: string) => {
+  const showTip = (el: HTMLElement, name: string) => {
     const p = panel.current?.getBoundingClientRect();
     const b = el.getBoundingClientRect();
-    if (p) setTip({ name, by, x: b.left + b.width / 2 - p.left, y: b.top - p.top });
+    if (p) setTip({ name, x: b.left + b.width / 2 - p.left, y: b.top - p.top });
   };
-  const tipProps = (name: string, by?: string) => ({
-    onPointerEnter: (e: React.PointerEvent<HTMLElement>) => { if (e.pointerType === "mouse") showTip(e.currentTarget, name, by); },
+  const tipProps = (name: string) => ({
+    onPointerEnter: (e: React.PointerEvent<HTMLElement>) => { if (e.pointerType === "mouse") showTip(e.currentTarget, name); },
     onPointerLeave: () => setTip(null),
-    onFocus: (e: React.FocusEvent<HTMLElement>) => { if (e.currentTarget.matches(":focus-visible")) showTip(e.currentTarget, name, by); },
+    onFocus: (e: React.FocusEvent<HTMLElement>) => { if (e.currentTarget.matches(":focus-visible")) showTip(e.currentTarget, name); },
     onBlur: () => setTip(null),
   });
 
@@ -193,7 +193,7 @@ export function Soundboard({ session }: { session: Session }) {
                   </li>
                   {shown.map((s) => (
                     <li key={s.id} className="sound-cell">
-                      <button className="sound-btn" aria-label={s.name} {...tipProps(s.name, `Added by ${s.addedBy.name}`)} onClick={() => void play(s)}>
+                      <button className="sound-btn" aria-label={s.name} {...tipProps(s.name)} onClick={() => void play(s)}>
                         {s.emoji ? <span className="sound-emoji" aria-hidden>{s.emoji}</span>
                           : <span className="sound-initial" aria-hidden>{[...s.name.trim()][0]?.toUpperCase() ?? "?"}</span>}
                       </button>
@@ -206,8 +206,7 @@ export function Soundboard({ session }: { session: Session }) {
               )}
               {tip && (
                 <div className="sound-tip" role="presentation" style={{ left: tip.x, top: tip.y }}>
-                  <span>{tip.name}</span>
-                  {tip.by && <span className="sound-tip-by">{tip.by}</span>}
+                  {tip.name}
                 </div>
               )}
               {deleting && (
