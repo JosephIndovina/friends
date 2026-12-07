@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { AudioLines, Plus, X } from "lucide-react";
+import { AudioLines, Plus, Shuffle, X } from "lucide-react";
 import { SOUND_LIMITS, type Session, type Sound } from "@friends/shared";
 import { ApiError, can } from "../../lib/api";
 import { soundError, useSounds } from "../../lib/sounds";
@@ -106,9 +106,13 @@ export function Soundboard({ session }: { session: Session }) {
   const [adding, setAdding] = useState(false);
   const [deleting, setDeleting] = useState<Sound | null>(null);
   const root = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  // One tooltip for the whole board, placed in the panel so the grid's scrolling can't clip it.
+  const [tip, setTip] = useState<{ name: string; by?: string; x: number; y: number } | null>(null);
 
   useEffect(() => {
     if (!open) {
+      setTip(null);
       setAdding(false);
       setDeleting(null);
       return;
@@ -141,37 +145,61 @@ export function Soundboard({ session }: { session: Session }) {
     }
   };
 
+  const play = (s: Sound) => sounds.play(s).catch((err) => toast(soundError(err), { kind: "error" }));
+  const showTip = (el: HTMLElement, name: string, by?: string) => {
+    const p = panel.current?.getBoundingClientRect();
+    const b = el.getBoundingClientRect();
+    if (p) setTip({ name, by, x: b.left + b.width / 2 - p.left, y: b.top - p.top });
+  };
+  const tipProps = (name: string, by?: string) => ({
+    onPointerEnter: (e: React.PointerEvent<HTMLElement>) => { if (e.pointerType === "mouse") showTip(e.currentTarget, name, by); },
+    onPointerLeave: () => setTip(null),
+    onFocus: (e: React.FocusEvent<HTMLElement>) => { if (e.currentTarget.matches(":focus-visible")) showTip(e.currentTarget, name, by); },
+    onBlur: () => setTip(null),
+  });
+
   return (
     <div className="soundboard" ref={root}>
       <button className="icon-btn" aria-label="Soundboard" aria-expanded={open} data-tip={open ? undefined : "Soundboard"} onClick={() => setOpen(!open)}>
         <AudioLines aria-hidden />
       </button>
       {open && (
-        <div className="stack-panel sound-panel" role="dialog" aria-label="Soundboard">
+        <div ref={panel} className="stack-panel sound-panel" role="dialog" aria-label="Soundboard">
           <div className="sound-head">
             <h2>Soundboard</h2>
             {canAdd && !adding && (
-              <button className="btn btn-quiet btn-s" onClick={() => { setAdding(true); setDeleting(null); }}><Plus aria-hidden />Add sound</button>
+              <button className="btn btn-quiet btn-s" onClick={() => { setAdding(true); setDeleting(null); setTip(null); }}><Plus aria-hidden />Add sound</button>
             )}
           </div>
           {adding ? <AddSound onDone={() => setAdding(false)} /> : (
             <>
               {sounds.list && list.length === 0 && <p className="block-note">No sounds yet.</p>}
               {list.length > 0 && (
-                <ul className="sound-grid">
+                <ul className="sound-grid" onScroll={() => setTip(null)}>
+                  <li className="sound-cell">
+                    <button className="sound-btn sound-random" aria-label="Random" {...tipProps("Random")}
+                      onClick={() => void play(list[Math.floor(Math.random() * list.length)]!)}>
+                      <Shuffle aria-hidden />
+                    </button>
+                  </li>
                   {list.map((s) => (
                     <li key={s.id} className="sound-cell">
-                      <button className="sound-btn" title={`${s.name}, added by ${s.addedBy.name}`}
-                        onClick={() => sounds.play(s).catch((err) => toast(soundError(err), { kind: "error" }))}>
-                        {s.emoji && <span className="sound-emoji" aria-hidden>{s.emoji}</span>}
-                        <span className="sound-name">{s.name}</span>
+                      <button className="sound-btn" aria-label={s.name} {...tipProps(s.name, `Added by ${s.addedBy.name}`)} onClick={() => void play(s)}>
+                        {s.emoji ? <span className="sound-emoji" aria-hidden>{s.emoji}</span>
+                          : <span className="sound-initial" aria-hidden>{[...s.name.trim()][0]?.toUpperCase() ?? "?"}</span>}
                       </button>
                       {canDelete(s) && (
-                        <button className="sound-del" aria-label={`Delete ${s.name}`} title="Delete" onClick={() => setDeleting(s)}><X aria-hidden /></button>
+                        <button className="sound-del" aria-label={`Delete ${s.name}`} title="Delete" onClick={() => { setTip(null); setDeleting(s); }}><X aria-hidden /></button>
                       )}
                     </li>
                   ))}
                 </ul>
+              )}
+              {tip && (
+                <div className="sound-tip" role="presentation" style={{ left: tip.x, top: tip.y }}>
+                  <span>{tip.name}</span>
+                  {tip.by && <span className="sound-tip-by">{tip.by}</span>}
+                </div>
               )}
               {deleting && (
                 <div className="sound-confirm" role="alert">
