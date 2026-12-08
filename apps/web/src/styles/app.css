@@ -1357,28 +1357,29 @@ main.page:has(.media-room) { max-width: 1920px; }
 
 /* ---------- soundboard ---------- */
 .soundboard, .tts-pop { position: relative; }
-/* Small, like a call app's soundboard: four small tiles to a row. Wider while adding a sound, for the form. */
-.sound-panel { top: auto; bottom: calc(100% + 8px); right: -8px; width: 13.5rem; padding: var(--space-3); z-index: 70; }
-.sound-panel.is-adding { width: min(20rem, calc(100vw - 32px)); }
-.sound-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-2); }
+.sound-panel { top: auto; bottom: calc(100% + 8px); right: -8px; width: min(24rem, calc(100vw - 32px)); z-index: 70; }
+.sound-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-3); }
 .sound-head h2 { margin: 0; }
-/* Square emoji tiles; the padding leaves room for each tile's delete badge, so nothing pokes out sideways. */
+/* Three to a row, each the same size: the emoji then the name on one line, cut short if long.
+   The padding leaves room for each tile's delete badge, so nothing pokes out sideways. */
 .stack-panel .sound-grid {
-  display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
-  max-height: min(50vh, 15rem); overflow-x: hidden; padding: 7px; margin: -7px;
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px;
+  max-height: min(50vh, 18rem); overflow-x: hidden; padding: 7px; margin: -7px;
 }
-.stack-panel .sound-cell { display: block; position: relative; }
+.stack-panel .sound-cell { display: block; position: relative; min-width: 0; }
 .sound-btn {
-  width: 100%; aspect-ratio: 1; display: grid; place-items: center; padding: 0;
-  border-radius: var(--radius-s); border: 1px solid var(--line); background: var(--surface); color: var(--ink);
-  font: inherit; font-size: var(--step-0); font-weight: 650; cursor: pointer;
-  transition: background-color 0.15s var(--ease-out), border-color 0.15s var(--ease-out), scale 0.1s var(--ease-out);
+  width: 100%; height: 40px; display: flex; align-items: center; gap: 7px; padding: 0 10px;
+  border-radius: var(--radius-s); border: 0; background: var(--surface-strong); color: var(--ink);
+  font: inherit; font-size: var(--step--1); font-weight: 600; text-align: left; cursor: pointer;
+  transition: background-color 0.15s var(--ease-out), scale 0.1s var(--ease-out);
 }
-.sound-btn:hover { background: var(--surface-strong); border-color: color-mix(in oklab, var(--ink) 22%, transparent); }
+.sound-btn:hover { background: color-mix(in oklab, var(--ink) 16%, var(--surface)); }
 .sound-btn:active { scale: 0.96; }
-.sound-emoji { font-size: 1.3rem; line-height: 1; }
-.sound-initial { line-height: 1; color: var(--mute); }
-.sound-random svg { width: 17px; height: 17px; }
+.sound-emoji, .sound-initial, .sound-random svg { flex: none; width: 1.25rem; text-align: center; }
+.sound-emoji { font-size: 1.15rem; line-height: 1; }
+.sound-initial { line-height: 1; color: var(--mute); font-weight: 700; }
+.sound-random svg { height: 16px; }
+.sound-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sound-search { position: relative; margin-bottom: var(--space-2); }
 .sound-search .input { width: 100%; padding-right: 32px; }
 .sound-search .input::-webkit-search-cancel-button { display: none; }
@@ -1444,8 +1445,7 @@ main.page:has(.media-room) { max-width: 1920px; }
 @media (max-width: 600px) {
   .stage-bar { position: relative; }
   .soundboard, .tts-pop, .my-controls .go-live { position: static; }
-  .my-controls .golive-panel, .sound-panel.is-adding { left: var(--gutter); right: var(--gutter); width: auto; bottom: calc(100% + 8px); }
-  .sound-panel { left: var(--gutter); right: auto; bottom: calc(100% + 8px); }
+  .sound-panel, .my-controls .golive-panel { left: var(--gutter); right: var(--gutter); width: auto; bottom: calc(100% + 8px); }
 }
 /* Text to speech: the line being said, under the top bar, for as long as it plays. */
 .tts-captions {
