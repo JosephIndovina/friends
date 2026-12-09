@@ -107,6 +107,7 @@ export function Soundboard({ session }: { session: Session }) {
   const [deleting, setDeleting] = useState<Sound | null>(null);
   const [query, setQuery] = useState("");
   const root = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const search = useRef<HTMLInputElement>(null);
   // One tooltip for the whole board, placed in the panel so the grid's scrolling can't clip it.
@@ -121,7 +122,11 @@ export function Soundboard({ session }: { session: Session }) {
       return;
     }
     const close = (e: MouseEvent | KeyboardEvent) => {
-      if (e instanceof KeyboardEvent ? e.key === "Escape" : !root.current?.contains(e.target as Node)) setOpen(false);
+      if (e instanceof KeyboardEvent ? e.key !== "Escape" : root.current?.contains(e.target as Node)) return;
+      // A picker or confirm inside handles its own Escape first.
+      if (e instanceof KeyboardEvent && e.defaultPrevented) return;
+      setOpen(false);
+      if (e instanceof KeyboardEvent) trigger.current?.focus(); // back to the button it opened from
     };
     document.addEventListener("mousedown", close);
     document.addEventListener("keydown", close);
@@ -168,7 +173,7 @@ export function Soundboard({ session }: { session: Session }) {
 
   return (
     <div className="soundboard" ref={root}>
-      <button className="icon-btn" aria-label="Soundboard" aria-expanded={open} data-tip={open ? undefined : "Soundboard"} onClick={() => setOpen(!open)}>
+      <button ref={trigger} className="icon-btn" aria-label="Soundboard" data-label="Sounds" aria-expanded={open} data-tip={open ? undefined : "Soundboard"} onClick={() => setOpen(!open)}>
         <AudioLines aria-hidden />
       </button>
       {open && (

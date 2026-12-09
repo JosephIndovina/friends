@@ -150,6 +150,8 @@ function Linkified({ text }: { text: string }) {
 
 function PostCard({ post, session, onChange, onOpenImage }: { post: Post; session: Session; onChange: (p: Post | null) => void; onOpenImage: (src: string) => void }) {
   const [picker, setPicker] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const deleteBtn = useRef<HTMLButtonElement>(null);
   const [note, setNote] = useState<string | null>(null);
   const mine = post.author.id === session.user.id;
   const canDelete = mine || can(session, "posts.moderate");
@@ -172,18 +174,28 @@ function PostCard({ post, session, onChange, onOpenImage }: { post: Post; sessio
           <span id={`post-${post.id}`} className="post-author">{post.author.name}</span>
           <time className="quiet" dateTime={new Date(post.createdAt).toISOString()} title={new Date(post.createdAt).toLocaleString()}>{ago(post.createdAt)}</time>
           {canDelete && (
-            <button className="icon-btn post-delete" aria-label="Delete post" title={mine ? "Delete" : "Delete (moderator)"}
-              onClick={async () => {
-                if (!window.confirm("Delete this post?")) return;
+            <button ref={deleteBtn} className="icon-btn post-delete" aria-label="Delete post" aria-expanded={confirming} title={mine ? "Delete" : "Delete (moderator)"}
+              onClick={() => setConfirming(!confirming)}><Trash2 aria-hidden /></button>
+          )}
+        </header>
+        {confirming && (
+          <div className="sound-confirm post-confirm" role="group" aria-label="Delete this post?"
+            onKeyDown={(e) => { if (e.key === "Escape") { setConfirming(false); deleteBtn.current?.focus(); } }}>
+            <span>{mine ? "Delete this post?" : `Delete ${post.author.name}'s post for everyone?`}</span>
+            <span className="add-actions">
+              <button className="btn btn-danger btn-s" autoFocus onClick={async () => {
+                setConfirming(false);
                 try {
                   await api("DELETE", `/api/posts/${post.id}`);
                   onChange(null);
                 } catch (e) {
                   setNote(msg(e, POST_ERRORS));
                 }
-              }}><Trash2 aria-hidden /></button>
-          )}
-        </header>
+              }}>Delete</button>
+              <button className="btn btn-quiet btn-s" onClick={() => { setConfirming(false); deleteBtn.current?.focus(); }}>Cancel</button>
+            </span>
+          </div>
+        )}
         {post.text && <Linkified text={post.text} />}
         {post.media.length > 0 && (
           <div className={`post-media count-${Math.min(post.media.length, 4)}`}>
@@ -241,12 +253,28 @@ function PostCard({ post, session, onChange, onOpenImage }: { post: Post; sessio
 export function Feed({ session, inTab }: { session: Session; inTab?: boolean }) {
   const [posts, setPosts] = useState<Post[] | null>(null);
   const [more, setMore] = useState(false);
-  const [lightbox, setLightbox] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [older, setOlder] = useState<"idle" | "busy" | "failed">("idle");
+  const [lightbox, setLightbox] = useState<{ src: string; by: string } | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
 
-  useEffect(() => {
-    api<{ posts: Post[]; more: boolean }>("GET", "/api/posts").then((r) => (setPosts(r.posts), setMore(r.more))).catch(() => setPosts([]));
+  const load = useCallback(() => {
+    setFailed(false);
+    api<{ posts: Post[]; more: boolean }>("GET", "/api/posts").then((r) => (setPosts(r.posts), setMore(r.more))).catch(() => setFailed(true));
   }, []);
+  useEffect(load, [load]);
+  const loadOlder = async () => {
+    if (!posts?.length) return;
+    setOlder("busy");
+    try {
+      const r = await api<{ posts: Post[]; more: boolean }>("GET", `/api/posts?before=${posts.at(-1)!.createdAt}`);
+      setPosts((cur) => [...(cur ?? []), ...r.posts.filter((p) => !cur?.some((x) => x.id === p.id))]);
+      setMore(r.more);
+      setOlder("idle");
+    } catch {
+      setOlder("failed");
+    }
+  };
 
   const upsert = useCallback((p: Post) => {
     setPosts((cur) => {
@@ -277,24 +305,77 @@ export function Feed({ session, inTab }: { session: Session; inTab?: boolean }) 
     <section className={`stream${inTab ? " stream-in-tab" : ""}`} aria-label="Posts">
       {!inTab && <h2>Posts</h2>}
       {can(session, "posts.create") && <Composer me={session.user} onPosted={upsert} />}
+      {failed && !posts && (
+        <div className="feed-error" role="alert">
+          <p>Posts didn't load.</p>
+          <button className="btn btn-quiet btn-s" onClick={load}>Try again</button>
+        </div>
+      )}
+      {!posts && !failed && (
+        <div className="posts" aria-busy="true" aria-label="Loading posts">
+          {[0, 1, 2].map((i) => <div key={i} className="post post-skeleton" aria-hidden><span /><span /></div>)}
+        </div>
+      )}
       {posts && posts.length === 0 && <p className="empty">No posts yet.</p>}
       <div className="posts">
         {posts?.map((p) => (
-          <PostCard key={p.id} post={p} session={session} onOpenImage={setLightbox}
+          <PostCard key={p.id} post={p} session={session} onOpenImage={(src) => setLightbox({ src, by: p.author.name })}
             onChange={(next) => (next ? upsert(next) : setPosts((cur) => cur?.filter((x) => x.id !== p.id) ?? cur))} />
         ))}
       </div>
       {more && posts && (
-        <button className="btn btn-quiet" onClick={async () => {
-          const r = await api<{ posts: Post[]; more: boolean }>("GET", `/api/posts?before=${posts.at(-1)!.createdAt}`);
-          setPosts([...posts, ...r.posts]);
-          setMore(r.more);
-        }}>Load older posts</button>
+        <div className="feed-more">
+          <button className="btn btn-quiet" disabled={older === "busy"} onClick={() => void loadOlder()}>
+            {older === "busy" ? "Loading…" : older === "failed" ? "Try again" : "Load older posts"}
+          </button>
+          {older === "failed" && <p className="field-error" role="alert">Older posts didn't load.</p>}
+        </div>
       )}
       <dialog ref={dialog} className="lightbox" onClose={() => setLightbox(null)} onClick={(e) => e.target === dialog.current && dialog.current?.close()}>
-        {lightbox && <img src={lightbox} alt="" />}
+        {lightbox && <img src={lightbox.src} alt={`Image posted by ${lightbox.by}`} />}
         <button className="icon-btn lightbox-close" aria-label="Close" onClick={() => dialog.current?.close()}><X aria-hidden /></button>
       </dialog>
     </section>
   );
+}
+
+const SEEN_KEY = "postsSeenAt";
+const seenAt = () => Number(localStorage.getItem(SEEN_KEY) ?? 0) || 0;
+
+/**
+ * How many posts by others arrived since you last looked at Posts. Looking (`viewing`) marks them all seen.
+ * A first visit counts nothing, rather than the whole history.
+ */
+export function useUnreadPosts(me: string, viewing: boolean): number {
+  const [unread, setUnread] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    if (!localStorage.getItem(SEEN_KEY)) localStorage.setItem(SEEN_KEY, String(Date.now()));
+    if (viewing) return;
+    api<{ posts: Post[] }>("GET", "/api/posts")
+      .then((r) => setUnread(new Set(r.posts.filter((p) => p.author.id !== me && p.createdAt > seenAt()).map((p) => p.id))))
+      .catch(() => {});
+  }, [me]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!viewing) return;
+    const mark = () => localStorage.setItem(SEEN_KEY, String(Date.now()));
+    mark();
+    setUnread(new Set());
+    return mark; // what came in while you were looking is seen too
+  }, [viewing]);
+  useEffect(() => {
+    if (viewing) return;
+    const s = getSocket();
+    const on = ({ id, deleted }: { id: string; deleted?: boolean }) => {
+      if (deleted) return setUnread((cur) => (cur.has(id) ? new Set([...cur].filter((x) => x !== id)) : cur));
+      // Reactions fire this too: only a new post from someone else counts.
+      api<Post>("GET", `/api/posts/${id}`)
+        .then((p) => p.author.id !== me && p.createdAt > seenAt() && setUnread((cur) => (cur.has(id) ? cur : new Set(cur).add(id))))
+        .catch(() => {});
+    };
+    s.on("posts:changed", on);
+    return () => {
+      s.off("posts:changed", on);
+    };
+  }, [me, viewing]);
+  return unread.size;
 }

@@ -26,9 +26,10 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   return (
     <Ctx.Provider value={value}>
       {children}
-      <div className="toasts" role="status" aria-live="polite">
+      {/* Each toast announces itself: errors straight away (alert), the rest politely (status). */}
+      <div className="toasts">
         {toasts.map((t) => (
-          <div key={t.id} className={`toast toast-${t.kind}`}>
+          <div key={t.id} className={`toast toast-${t.kind}`} role={t.kind === "error" ? "alert" : "status"}>
             <span>{t.text}</span>
             {t.action && (
               <button className="toast-action" onClick={() => { dismiss(t.id); t.action!.run(); }}>{t.action.label}</button>

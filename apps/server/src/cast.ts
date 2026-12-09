@@ -289,7 +289,7 @@ export async function castRoutes(app: FastifyInstance) {
         const last = lastNotified.get(userId) ?? 0;
         if (getSettings().notify.goLive && Date.now() - last > GO_LIVE_NOTIFY_GAP_MS) {
           lastNotified.set(userId, Date.now());
-          events.emit("notify", { title: `${p.name} is live`, description: "Watch on the stage.", url: "/", buttonLabel: "Watch" });
+          events.emit("notify", { title: `${p.name} is live`, description: "Watch on the stage.", url: `/?watch=${userId}`, buttonLabel: "Watch" });
         }
       }
     }

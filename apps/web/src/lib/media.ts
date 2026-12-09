@@ -54,6 +54,7 @@ export const MEDIA_ERRORS: Record<string, string> = {
   section_disabled: "The player is turned off.",
   slow_down: "Too many actions. Wait a moment.",
   not_found: "That item is no longer in the queue.",
+  undo_expired: "It's too late to undo that.",
   youtube_not_configured: "YouTube search and playlists aren’t set up. An admin needs to add a YouTube API key.",
   youtube_quota: "The daily YouTube search limit has been reached. Paste links instead.",
   search_limit: "Too many searches. Try again later or paste a link.",
@@ -67,6 +68,9 @@ export const MEDIA_ERRORS: Record<string, string> = {
   screens_full: "Up to 4 videos can play alongside the player. Close one first.",
   screen_single: "Only single YouTube videos and Twitch links can play alongside. Add playlists and Spotify to the queue.",
 };
+/** Put back what Skip or Remove just took away. */
+export const undoMedia = (id: string) => mediaAction("media:undo", { id });
+
 export const mediaError = (e: unknown) => MEDIA_ERRORS[(e as Error)?.message] ?? "Something went wrong. Try again.";
 
 export function fmtTime(sec: number | null | undefined): string {

@@ -77,7 +77,7 @@ small.quiet { font-size: var(--step--1); line-height: 1.4; }
   min-height: 44px; padding: 0 var(--space-5); border-radius: 999px; border: 1px solid transparent;
   font: inherit; font-weight: 650; color: inherit; cursor: pointer;
 }
-.btn:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.btn:focus-visible, select:focus-visible, input:focus-visible { outline: 1.5px solid color-mix(in oklab, var(--ink) 70%, transparent); outline-offset: 2px; }
 .btn:disabled { opacity: 0.5; cursor: default; }
 .btn-primary { background: var(--ink); color: var(--on-ink); }
 .btn-primary.is-stop { background: var(--danger); color: var(--ground); }

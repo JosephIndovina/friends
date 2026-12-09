@@ -69,7 +69,7 @@ export function AddBox({ onAdd, canPlayNext, canAlongside }: {
         <label className="visually-hidden" htmlFor="add-input">Search YouTube or paste a link</label>
         <div className="search-field">
           <Search aria-hidden />
-          <input id="add-input" className="input" placeholder="Search YouTube, or paste a YouTube, Spotify or Twitch link" value={text} autoComplete="off"
+          <input id="add-input" className="input" placeholder="Search YouTube or paste a link" value={text} autoComplete="off"
             onChange={(e) => { setText(e.target.value); setChoose(null); }} />
           {(text || results) && (
             <button type="button" className="icon-btn" aria-label="Clear" onClick={() => { setText(""); setResults(null); setChoose(null); setError(null); }}><X aria-hidden /></button>

@@ -78,6 +78,17 @@ export function createMediaRoom(io: IO) {
 
   const snapshot = (): MediaState => ({ now, queue, history, screens });
 
+  // What Skip and Remove took away, kept for a short while so whoever did it can put it back.
+  const UNDO_MS = 30_000;
+  type Undo =
+    | { kind: "skip"; item: MediaItem; position: number; startedBy: Playback["startedBy"]; at: number }
+    | { kind: "remove"; item: MediaItem; index: number; at: number };
+  const undoable = new Map<string, Undo>();
+  function remember(u: Undo) {
+    for (const [id, old] of undoable) if (u.at - old.at > UNDO_MS) undoable.delete(id);
+    undoable.set(u.item.id, u);
+  }
+
   function commit() {
     saveNow(now);
     saveQueue(queue);
@@ -161,7 +172,7 @@ export function createMediaRoom(io: IO) {
       events.emit("notify", {
         title: item.title,
         description: `${by.name} started watching${item.author ? ` · ${item.author}` : ""}`,
-        url: "/media",
+        url: "/",
         buttonLabel: "Watch",
         thumbnail: item.thumbnail ?? undefined,
       });
@@ -360,6 +371,7 @@ export function createMediaRoom(io: IO) {
 
     socket.on("media:skip", handle("player.control", async (s) => {
       if (!now) fail("nothing_playing");
+      remember({ kind: "skip", item: now!.item, position: position(now!), startedBy: now!.startedBy, at: Date.now() });
       audit({ actorId: s.user.id, action: "media.skipped", target: ref(now!.item) });
       await advance(s.user);
     }));
@@ -408,6 +420,7 @@ export function createMediaRoom(io: IO) {
       const item = queue.find((q) => q.id === input?.id);
       if (!item) fail("not_found");
       if (item!.addedBy.id !== s.user.id && !s.permissions.includes("playback.moderate")) fail("missing_permission");
+      remember({ kind: "remove", item: item!, index: queue.indexOf(item!), at: Date.now() });
       queue = queue.filter((q) => q.id !== item!.id);
       audit({ actorId: s.user.id, action: "media.removed", target: ref(item!), details: { addedBy: item!.addedBy.name } });
       commit();
@@ -420,6 +433,28 @@ export function createMediaRoom(io: IO) {
       const [item] = queue.splice(from, 1);
       queue.splice(to, 0, item!);
       audit({ actorId: s.user.id, action: "media.moved", target: ref(item!), details: { from: from + 1, to: to + 1 } });
+      commit();
+    }));
+
+    socket.on("media:undo", handle("player.queue", async (s, input: { id: string }) => {
+      await advancing;
+      const u = undoable.get(input?.id);
+      if (!u || Date.now() - u.at > UNDO_MS) fail("undo_expired");
+      undoable.delete(input.id);
+      if (u!.kind === "remove") {
+        if (queue.some((q) => q.id === u!.item.id)) return;
+        if (queue.length >= QUEUE_MAX) fail("queue_full");
+        queue.splice(Math.min(u!.index, queue.length), 0, u!.item);
+      } else {
+        if (now?.item.id === u!.item.id) return;
+        if (!s.permissions.includes("player.control")) fail("missing_permission");
+        // What took its place goes back to the front of the queue; the skipped item carries on where it was.
+        if (now) queue.unshift(now.item);
+        if (history[0]?.id === u!.item.id) history = history.slice(1);
+        now = { item: u!.item, playing: true, position: u!.position, updatedAt: Date.now(), startedBy: u!.startedBy };
+        lastActiveAt = Date.now();
+      }
+      audit({ actorId: s.user.id, action: "media.undone", target: ref(u!.item), details: { undid: u!.kind } });
       commit();
     }));
 

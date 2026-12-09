@@ -162,7 +162,7 @@ export function CameraButton() {
   const tip = !available ? "Connecting to the stage…" : camera.busy ? "Starting camera…" : camera.error ?? label;
   return (
     <>
-      <button className={`icon-btn${camera.on ? " is-live" : ""}`} aria-pressed={camera.on} aria-label="Camera" data-tip={tip}
+      <button className={`icon-btn${camera.on ? " is-live" : ""}`} aria-pressed={camera.on} aria-label="Camera" data-label="Camera" data-tip={tip}
         disabled={!available || camera.busy} onClick={() => void camera.set(!camera.on)}>{camera.on ? <Video aria-hidden /> : <VideoOff aria-hidden />}</button>
       {camera.on && touchOnly && (
         <button className="icon-btn" aria-label={camera.facing === "user" ? "Switch to the back camera" : "Switch to the front camera"}
@@ -178,7 +178,7 @@ export function MicButton() {
   if (!mic.allowed) return null;
   const label = mic.on ? "Turn off microphone" : "Turn on microphone";
   return (
-    <button className={`icon-btn${mic.on ? " is-live" : ""}`} aria-pressed={mic.on} aria-label="Microphone"
+    <button className={`icon-btn${mic.on ? " is-live" : ""}`} aria-pressed={mic.on} aria-label="Microphone" data-label="Mic"
       data-tip={!available ? "Connecting to the stage…" : mic.busy ? "Starting microphone…" : mic.error ?? label}
       disabled={!available || mic.busy} onClick={() => void mic.set(!mic.on)}>{mic.on ? <Mic aria-hidden /> : <MicOff aria-hidden />}</button>
   );

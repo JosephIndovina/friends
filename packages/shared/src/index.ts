@@ -207,6 +207,8 @@ export interface ClientToServer {
   "media:remove": (input: { id: string }, ack: Ack) => void;
   "media:move": (input: { id: string; to: number }, ack: Ack) => void;
   "media:clear": (ack: Ack) => void;
+  /** put back what Skip or Remove just took away (for a short while after) */
+  "media:undo": (input: { id: string }, ack: Ack) => void;
   /** watch a single video or stream alongside the player */
   "media:screen:add": (input: { url: string }, ack: Ack) => void;
   "media:screen:play": (input: { id: string }, ack: Ack) => void;

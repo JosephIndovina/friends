@@ -16,11 +16,14 @@ export function PresenceStack({ me }: { me: Me }) {
   const { recent } = useSounds();
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!open) return;
     const close = (e: MouseEvent | KeyboardEvent) => {
-      if (e instanceof KeyboardEvent ? e.key === "Escape" : !root.current?.contains(e.target as Node)) setOpen(false);
+      if (e instanceof KeyboardEvent ? e.key !== "Escape" : root.current?.contains(e.target as Node)) return;
+      setOpen(false);
+      if (e instanceof KeyboardEvent) trigger.current?.focus(); // back to the button it opened from
     };
     document.addEventListener("mousedown", close);
     document.addEventListener("keydown", close);
@@ -30,10 +33,10 @@ export function PresenceStack({ me }: { me: Me }) {
     };
   }, [open]);
 
-  const summary = people.length === 0 ? "No one else here" : `${people.length} here`;
+  const summary = people.length === 0 ? "Only you here" : `${people.length + 1} here, including you`;
   return (
     <div className="presence-stack" ref={root}>
-      <button className="stack-btn" aria-expanded={open} aria-label={`${summary}. Show who’s here`} onClick={() => setOpen(!open)}>
+      <button ref={trigger} className="stack-btn" aria-expanded={open} aria-label={`${summary}. Show who’s here`} onClick={() => setOpen(!open)}>
         {people.length === 0 ? <span className="stack-empty">Only you</span> : (
           <>
             <span className="stack-faces">

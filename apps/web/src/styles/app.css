@@ -28,7 +28,7 @@ body {
 }
 
 ::selection { background: color-mix(in oklab, var(--glow) 60%, var(--ink) 10%); color: var(--ink); }
-:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 6px; }
+:focus-visible { outline: 1.5px solid color-mix(in oklab, var(--ink) 70%, transparent); outline-offset: 2px; border-radius: 6px; }
 a { color: inherit; text-underline-offset: 0.2em; }
 button { font: inherit; color: inherit; }
 img { display: block; max-width: 100%; }
@@ -194,7 +194,7 @@ main.page { flex: 1; width: 100%; max-width: 1440px; margin: 0 auto; padding: va
 .segmented span svg { width: 16px; height: 16px; }
 .segmented label:hover span { color: var(--ink); }
 .segmented input:checked + span { background: var(--ink); color: var(--on-ink); }
-.segmented input:focus-visible + span { outline: 2px solid var(--ink); outline-offset: 2px; }
+.segmented input:focus-visible + span { outline: 1.5px solid color-mix(in oklab, var(--ink) 70%, transparent); outline-offset: 2px; }
 .segmented-s span { min-height: 30px; padding: 0 var(--space-3); font-size: var(--step--1); }
 
 /* ---------- sign in ---------- */
@@ -241,6 +241,7 @@ code { font-size: 0.92em; padding: 1px 6px; border-radius: 6px; background: var(
   background-position: calc(100% - 16px) 52%, calc(100% - 11px) 52%; background-size: 5px 5px; background-repeat: no-repeat; }
 .select option { background: var(--upholstery); color: var(--ink); }
 .input:hover, .select:hover { border-color: color-mix(in oklab, var(--ink) 30%, transparent); }
+.input:focus-visible, .select:focus-visible { outline: 2px solid color-mix(in oklab, var(--ink) 70%, transparent); outline-offset: 1px; border-color: color-mix(in oklab, var(--ink) 70%, transparent); }
 .input[aria-invalid="true"] { border-color: var(--danger); }
 .select:disabled { opacity: 0.55; cursor: not-allowed; }
 .input::placeholder { color: color-mix(in oklab, var(--mute) 80%, transparent); }
@@ -436,7 +437,7 @@ code { font-size: 0.92em; padding: 1px 6px; border-radius: 6px; background: var(
 }
 .chip:hover > span { color: var(--ink); }
 .chip input:checked + span, .chip.is-on { background: var(--ink); border-color: var(--ink); color: var(--on-ink); }
-.chip input:focus-visible + span { outline: 2px solid var(--ink); outline-offset: 2px; }
+.chip input:focus-visible + span { outline: 1.5px solid color-mix(in oklab, var(--ink) 70%, transparent); outline-offset: 2px; }
 .chip-count { opacity: 0.7; font-variant-numeric: tabular-nums; }
 .chip.is-on { padding-right: 4px; }
 .chip-x { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 0; background: color-mix(in oklab, var(--on-ink) 14%, transparent); color: inherit; cursor: pointer; }
@@ -578,7 +579,7 @@ a.role-main:hover .person-name { text-decoration: underline; text-underline-offs
 .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: var(--ink); box-shadow: 0 1px 3px rgb(0 0 0 / 0.3); transition: transform 0.25s var(--ease-out); }
 .toggle input:checked + .switch { background: color-mix(in oklab, var(--hint-cast) 75%, transparent); }
 .toggle input:checked + .switch::after { transform: translateX(18px); }
-.toggle input:focus-visible + .switch { outline: 2px solid var(--ink); outline-offset: 3px; }
+.toggle input:focus-visible + .switch { outline: 1.5px solid color-mix(in oklab, var(--ink) 70%, transparent); outline-offset: 2px; }
 .toggle.is-disabled { cursor: not-allowed; }
 .toggle input:disabled + .switch { opacity: 0.45; }
 .panel > .toggle + .toggle { border-top: 1px solid var(--line); padding-top: var(--space-4); }
@@ -692,6 +693,9 @@ a.role-main:hover .person-name { text-decoration: underline; text-underline-offs
   .stage-bar .now-meta { order: -1; flex-basis: 100%; }
   .stage-bar .now-meta:empty { display: none; }
   .stage-bar .now-title { font-size: var(--step-1); }
+  /* The view menu and buttons take a full row: the menu stretches, the buttons sit at the end. */
+  .stage-bar .info-actions { flex-basis: 100%; margin-left: 0; }
+  .stage-bar .info-actions > .select { flex: 1; min-width: 0; }
 }
 
 .range { -webkit-appearance: none; appearance: none; flex: 1; min-width: 0; height: 20px; background: transparent; cursor: pointer; }
@@ -702,7 +706,7 @@ a.role-main:hover .person-name { text-decoration: underline; text-underline-offs
 .range::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; margin-top: -5px; border-radius: 50%; background: var(--ink); border: 0; box-shadow: 0 1px 4px rgb(0 0 0 / 0.4); }
 .range::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: var(--ink); border: 0; }
 .range:disabled::-webkit-slider-thumb { visibility: hidden; }
-.range:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 4px; }
+.range:focus-visible { outline: 1.5px solid color-mix(in oklab, var(--ink) 70%, transparent); outline-offset: 2px; border-radius: 4px; }
 
 /* When the stage is narrow, the actions wrap under the title instead of squeezing it. */
 .now-meta { display: grid; gap: 2px; min-width: 0; flex: 1 1 14rem; }
@@ -763,7 +767,7 @@ a.role-main:hover .person-name { text-decoration: underline; text-underline-offs
   flex: 1; min-width: 0; display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: var(--space-3); align-items: center;
   padding: var(--space-2); border: 0; border-radius: inherit; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
 }
-.result-main:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+.result-main:focus-visible { outline: 1.5px solid color-mix(in oklab, var(--ink) 70%, transparent); outline-offset: -2px; }
 .result-main:disabled { cursor: default; }
 .result-state { display: flex; align-items: center; gap: 4px; color: var(--mute); font-size: var(--step--1); font-weight: 600; }
 .result-state svg { width: 18px; height: 18px; }
@@ -864,7 +868,7 @@ a.role-main:hover .person-name { text-decoration: underline; text-underline-offs
   max-height: calc(100% - 4px); scrollbar-width: none;
   mask-image: linear-gradient(transparent, #000 12%, #000 70%, transparent);
 }
-.lyrics p { font-size: var(--step-1); font-weight: 650; line-height: 1.45; color: color-mix(in oklab, var(--ink) 45%, transparent); padding: 3px 0; transition: color 0.3s var(--ease-out), transform 0.3s var(--ease-out); transform-origin: left center; }
+.lyrics p { font-size: var(--step-1); font-weight: 650; line-height: 1.45; color: color-mix(in oklab, var(--ink) 62%, transparent); padding: 3px 0; transition: color 0.3s var(--ease-out), transform 0.3s var(--ease-out); transform-origin: left center; }
 .lyrics p.is-past { color: color-mix(in oklab, var(--ink) 30%, transparent); }
 .lyrics p.is-now { color: var(--ink); transform: scale(1.04); }
 .lyrics .lyrics-plain { white-space: pre-line; color: var(--ink); font-weight: 500; }
@@ -878,7 +882,7 @@ a.role-main:hover .person-name { text-decoration: underline; text-underline-offs
 }
 
 .side-tabs { display: flex; gap: var(--space-1); border-bottom: 1px solid var(--line); margin-bottom: calc(var(--space-3) * -1); }
-.side-tab { border: 0; background: none; padding: var(--space-2) var(--space-3); font: inherit; font-weight: 600; color: var(--mute); cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.side-tab { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; border: 0; background: none; padding: var(--space-2) var(--space-3); font: inherit; font-weight: 600; color: var(--mute); cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; }
 .side-tab:hover { color: var(--ink); }
 .side-tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); }
 .queue-actions .sources .icon-btn { width: 32px; height: 32px; }
@@ -1040,11 +1044,11 @@ a.role-main:hover .person-name { text-decoration: underline; text-underline-offs
 .tile-music span { color: rgb(255 255 255 / 0.75); font-size: var(--step--1); }
 /* Above the shared player (z 10), which follows the tile's slot. */
 .tile-hit { position: absolute; inset: 0; z-index: 11; border: 0; padding: 0; background: none; cursor: zoom-in; border-radius: inherit; }
-.tile-hit:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+.tile-hit:focus-visible { outline: 1.5px solid color-mix(in oklab, var(--ink) 70%, transparent); outline-offset: -2px; }
 .tile-hit.is-focused { cursor: zoom-out; }
 /* A source focused on its own: clicking it unfocuses it. Above the shared player, like a tile's hit area. */
 .stage-hit { position: absolute; inset: 0; z-index: 11; border: 0; padding: 0; background: none; cursor: zoom-out; }
-.stage-hit:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+.stage-hit:focus-visible { outline: 1.5px solid color-mix(in oklab, var(--ink) 70%, transparent); outline-offset: -2px; }
 .tile::after { content: ""; position: absolute; inset: 0; z-index: 11; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08); transition: box-shadow 0.2s var(--ease-out); }
 .tile:hover::after { box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.5); }
 .tile-name {
@@ -1143,7 +1147,7 @@ a.role-main:hover .person-name { text-decoration: underline; text-underline-offs
 .mode { position: relative; display: grid; grid-template-columns: 1fr auto; gap: var(--space-2); align-items: baseline; padding: var(--space-2) var(--space-3); border-radius: var(--radius-s); border: 1px solid var(--line); cursor: pointer; }
 .mode input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
 .mode.is-on { border-color: var(--ink); background: color-mix(in oklab, var(--ink) 8%, transparent); }
-.mode:has(input:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
+.mode:has(input:focus-visible) { outline: 1.5px solid color-mix(in oklab, var(--ink) 70%, transparent); outline-offset: 2px; }
 .mode-label { font-weight: 650; }
 .mode .quiet { font-size: var(--step--1); }
 .custom-mode { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: end; }
@@ -1201,7 +1205,7 @@ a.role-main:hover .person-name { text-decoration: underline; text-underline-offs
   border: 0; border-radius: var(--radius-s); background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer;
 }
 .rail-item:hover { background: var(--surface-strong); }
-.rail-item:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+.rail-item:focus-visible { outline: 1.5px solid color-mix(in oklab, var(--ink) 70%, transparent); outline-offset: -2px; }
 .rail-item[aria-pressed="true"] { background: var(--surface-strong); }
 .rail-item[aria-pressed="true"]::before { content: ""; position: absolute; left: -8px; top: 8px; bottom: 8px; width: 3px; border-radius: 0 3px 3px 0; background: var(--ink); }
 .rail-thumb {
@@ -1320,7 +1324,7 @@ main.page:has(.media-room) { max-width: 1920px; }
    camera is moved and resized wherever it shows, before any click reaches the stream under it. */
 .cam-overlay.has-controls { z-index: 12; }
 .cam-overlay.is-own { cursor: grab; touch-action: none; }
-.cam-overlay.is-own:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.cam-overlay.is-own:focus-visible { outline: 1.5px solid rgb(255 255 255 / 0.8); outline-offset: 2px; }
 .cam-overlay.is-dragging { cursor: grabbing; z-index: 14; box-shadow: 0 0 0 2px #fff, 0 12px 30px rgb(0 0 0 / 0.55); }
 .stage-grid .cam-overlay { --cam-gap: 8px; --cam-min: 64px; border-radius: 6px; }
 .cam-overlay video, .cam-overlay-wait { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
@@ -1340,7 +1344,7 @@ main.page:has(.media-room) { max-width: 1920px; }
 .cam-overlay.at-tl .cam-overlay-resize::before { border-bottom-width: 2px; border-right-width: 2px; border-bottom-right-radius: 3px; }
 .cam-overlay.at-tr .cam-overlay-resize { bottom: 0; left: 0; cursor: nesw-resize; }
 .cam-overlay.at-tr .cam-overlay-resize::before { border-bottom-width: 2px; border-left-width: 2px; border-bottom-left-radius: 3px; }
-.cam-overlay-resize:focus-visible { outline: 2px solid #fff; outline-offset: -2px; opacity: 1; }
+.cam-overlay-resize:focus-visible { outline: 1.5px solid rgb(255 255 255 / 0.8); outline-offset: -2px; opacity: 1; }
 .cam-overlay:hover .cam-overlay-resize { opacity: 1; }
 .cam-overlay-actions {
   position: absolute; display: flex; gap: 2px; padding: 2px; border-radius: var(--radius-s);
@@ -1438,7 +1442,8 @@ main.page:has(.media-room) { max-width: 1920px; }
 }
 .sound-file { padding: var(--space-2); min-width: 0; width: 100%; }
 .sound-limits { font-size: var(--step--1); margin: 0; }
-.tts-form { display: grid; gap: var(--space-2); }
+.tts-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
+.tts-form .field, .tts-form .input { min-width: 0; }
 .tts-row { display: flex; align-items: center; gap: var(--space-2); }
 .tts-row select { flex: 1; min-width: 0; }
 /* Phones: the button isn't at the screen's edge, so the panel spans the stage bar instead. */
@@ -1522,4 +1527,92 @@ main.page:has(.media-room) { max-width: 1920px; }
 @media (max-width: 560px) {
   .bar-list li { grid-template-columns: 1fr auto; }
   .bar-list .bar-track { grid-column: 1 / -1; grid-row: 2; }
+}
+
+/* ---------- side tabs: counts ---------- */
+.tab-count { min-width: 20px; height: 20px; padding: 0 6px; border-radius: var(--radius-pill); display: inline-grid; place-items: center;
+  font-size: var(--step--1); font-weight: 650; color: var(--mute); background: color-mix(in oklab, var(--ink) 8%, transparent); }
+.tab-count.is-new { color: var(--on-ink); background: var(--ink); }
+
+/* ---------- the idle stage: the room with nothing on ---------- */
+/* Not a black box: the room's glow (moonlit blue when idle) pools in the middle, like a lamp left on. */
+.player-screen.is-idle {
+  background:
+    radial-gradient(70% 80% at 50% 45%, color-mix(in oklab, var(--glow) 30%, transparent), transparent 72%),
+    var(--upholstery);
+}
+.player-screen.is-idle .stage-idle h1 { color: var(--ink); }
+/* Idle, the stage sizes to what's in it (it has no video to keep at 16:9). */
+@media (min-width: 861px) { .media-room .player-screen.is-idle { aspect-ratio: auto; min-height: 380px; max-height: none !important; } }
+.idle-room { gap: var(--space-4); padding: var(--space-6) var(--space-5); width: min(34rem, 100%); }
+.idle-room h1 { margin-bottom: var(--space-1); }
+.idle-here { display: flex; align-items: center; gap: var(--space-3); color: var(--mute); font-size: var(--step-0); }
+.idle-faces { display: flex; }
+.idle-faces .stack-face + .stack-face { margin-left: -8px; }
+.idle-recent { width: 100%; margin-top: var(--space-4); text-align: left; }
+.idle-recent h2 { font-size: var(--step--1); font-weight: 650; color: var(--mute); margin-bottom: var(--space-2); }
+.idle-recent ul { list-style: none; padding: 0; display: grid; gap: var(--space-1); }
+.idle-item {
+  display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; align-items: center; gap: var(--space-3);
+  width: 100%; padding: 6px; border: 1px solid transparent; border-radius: var(--radius-m);
+  background: color-mix(in oklab, var(--surface-strong) 70%, transparent); text-align: left; cursor: pointer;
+  transition: background-color 0.2s var(--ease-out), border-color 0.2s var(--ease-out);
+}
+.idle-item:hover { background: var(--surface-strong); border-color: var(--line); }
+.idle-item img, .idle-thumb { width: 64px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 6px; background: var(--surface); }
+.idle-text { display: grid; min-width: 0; }
+.idle-title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.idle-meta { font-size: var(--step--1); color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.idle-play { width: 18px; height: 18px; margin-right: var(--space-2); color: var(--mute); }
+.idle-item:hover .idle-play { color: var(--ink); }
+@media (max-width: 860px) {
+  .player-screen.is-idle { aspect-ratio: auto !important; min-height: 56vw !important; background:
+    radial-gradient(80% 70% at 50% 40%, color-mix(in oklab, var(--glow) 28%, transparent), transparent 72%), var(--upholstery) !important; }
+  .idle-room { padding: var(--space-6) var(--gutter); }
+}
+@media (max-width: 520px) { .idle-room .btn { align-self: stretch; } }
+
+/* ---------- your controls on phones: their own row, each with a short label ---------- */
+@media (max-width: 860px) {
+  .stage-main > .my-controls {
+    display: flex; justify-content: center; gap: var(--space-2); flex-wrap: wrap;
+    padding: var(--space-3) var(--gutter); border-top: 1px solid var(--line);
+  }
+  .stage-main > .my-controls .icon-btn[data-label] {
+    width: 64px; height: auto; min-height: 56px; padding: 6px 0; flex-direction: column; gap: 3px; border-radius: 12px;
+  }
+  .stage-main > .my-controls .icon-btn[data-label]::before {
+    content: attr(data-label); order: 1; font-size: 12px; font-weight: 600; line-height: 1;
+  }
+}
+
+/* ---------- posts: loading, errors, confirm ---------- */
+.post-skeleton > span { display: block; border-radius: var(--radius-s); background: color-mix(in oklab, var(--ink) 7%, transparent); }
+.post-skeleton > span:first-child { width: 36px; height: 36px; border-radius: 50%; }
+.post-skeleton > span:last-child { height: 56px; }
+@media (prefers-reduced-motion: no-preference) {
+  .post-skeleton > span { animation: skeleton 1.4s var(--ease-out) infinite alternate; }
+}
+@keyframes skeleton { to { opacity: 0.45; } }
+.feed-error { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-4) 0; color: var(--mute); }
+.feed-more { display: grid; justify-items: start; gap: var(--space-2); }
+.post-confirm { margin-top: var(--space-2); }
+.player-screen.is-idle .stage-idle p { color: var(--mute); }
+.avatar-initial { display: inline-grid; place-items: center; font-weight: 700; line-height: 1; color: var(--ink); background: color-mix(in oklab, var(--glow) 35%, var(--upholstery)); }
+/* Phones: the volume in your controls row opens its panel up and to the left, over the stage. */
+@media (max-width: 860px) {
+  .stage-main > .my-controls .mixer-panel { right: auto; left: 50%; translate: -50% 4px; }
+  .stage-main > .my-controls .mixer.is-open .mixer-panel { translate: -50% 0; }
+}
+/* The docked player floats over the page's foot: leave room under the page so nothing ends up behind it. */
+.shell:has(.dock-mini:not([aria-hidden])) main.page { padding-bottom: calc(260px + var(--space-6)); }
+@media (max-width: 760px) {
+  .shell:has(.dock-mini:not([aria-hidden])) main.page { padding-bottom: calc(260px + var(--tabbar-h) + var(--space-4) + env(safe-area-inset-bottom)); }
+}
+/* Phones: panels opened from your controls row come up as a sheet from the bottom of the screen, always in view. */
+@media (max-width: 860px) {
+  .stage-main > .my-controls :is(.sound-panel, .golive-panel) {
+    position: fixed; top: auto; left: var(--space-2); right: var(--space-2); bottom: calc(var(--space-2) + env(safe-area-inset-bottom));
+    width: auto; max-height: min(75dvh, 36rem); overflow-y: auto; z-index: 75; translate: none;
+  }
 }

@@ -4,7 +4,8 @@ import { GripVertical, Music2, Play, RotateCcw, Trash2, Volume2, VolumeX } from 
 import type { MediaItem, Session } from "@friends/shared";
 import { can } from "../../lib/api";
 import { ago } from "../../lib/format";
-import { fmtTime, KIND_LABEL, mediaAction } from "../../lib/media";
+import { fmtTime, KIND_LABEL, mediaAction, undoMedia } from "../../lib/media";
+import { useToast } from "../../lib/toast";
 import { SaveToPlaylist } from "../music/Playlists";
 
 export function Seek({ position, duration, disabled, onSeek }: { position: number; duration: number | null; disabled: boolean; onSeek: (s: number) => void }) {
@@ -151,7 +152,7 @@ export function Mixer({ channels }: { channels: MixerChannel[] }) {
   const allMuted = channels.every((c) => c.muted || c.volume === 0);
   return (
     <div ref={box} className={`mixer${pinned ? " is-open" : ""}`}>
-      <button className="icon-btn" aria-label="Volume" aria-expanded={pinned} onClick={() => setPinned(!pinned)}>
+      <button className="icon-btn" aria-label="Volume" data-label="Volume" aria-expanded={pinned} onClick={() => setPinned(!pinned)}>
         {allMuted ? <VolumeX aria-hidden /> : <Volume2 aria-hidden />}
       </button>
       <div className="mixer-panel" role="group" aria-label="Volume">
@@ -179,6 +180,10 @@ export function Queue({ session, items, act }: { session: Session; items: MediaI
   const [overIndex, setOverIndex] = useState<number | null>(null);
   const [clearing, setClearing] = useState(false);
   const control = can(session, "player.control");
+  const toast = useToast();
+  // Remove says what went, with Undo, rather than asking first.
+  const remove = (item: MediaItem) => act(mediaAction("media:remove", { id: item.id }).then(() =>
+    toast(`Removed ${item.title}`, { action: { label: "Undo", run: () => void act(undoMedia(item.id)) } })));
   const canRemove = (i: MediaItem) => i.addedBy.id === session.user.id ? can(session, "player.queue") : can(session, "playback.moderate");
 
   return (
@@ -225,7 +230,7 @@ export function Queue({ session, items, act }: { session: Session; items: MediaI
               <span className="queue-actions">
                 {can(session, "player.queue") && <SaveToPlaylist itemId={item.id} label={item.title} />}
                 {control && <button className="icon-btn" aria-label={`Play ${item.title} now`} title="Play now" onClick={() => act(mediaAction("media:playNow", { id: item.id }))}><Play aria-hidden /></button>}
-                {canRemove(item) && <button className="icon-btn danger" aria-label={`Remove ${item.title}`} title="Remove" onClick={() => act(mediaAction("media:remove", { id: item.id }))}><Trash2 aria-hidden /></button>}
+                {canRemove(item) && <button className="icon-btn danger" aria-label={`Remove ${item.title}`} title="Remove" onClick={() => void remove(item)}><Trash2 aria-hidden /></button>}
               </span>
             </li>
           ))}

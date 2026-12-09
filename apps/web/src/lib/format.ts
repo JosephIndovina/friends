@@ -93,6 +93,7 @@ export const ACTION_LABELS: Record<string, string> = {
   "media.removed": "Removed from queue",
   "media.moved": "Reordered queue",
   "media.cleared": "Cleared queue",
+  "media.undone": "Undid a skip or remove",
 };
 export const actionLabel = (a: string) => ACTION_LABELS[a] ?? a;
 

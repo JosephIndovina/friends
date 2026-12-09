@@ -269,7 +269,7 @@ export function GoLive({ icon }: { icon?: boolean } = {}) {
     <div className="sources go-live" ref={root}>
       {icon ? (
         <button className={`icon-btn${mine ? " is-live" : ""}`} aria-expanded={open} disabled={!cast.available} onClick={toggle}
-          aria-label={label} data-tip={cast.available ? label : "Connecting to the stage…"}>
+          aria-label={label} data-label={mine ? "Live" : "Go live"} data-tip={cast.available ? label : "Connecting to the stage…"}>
           <Radio aria-hidden />
         </button>
       ) : (

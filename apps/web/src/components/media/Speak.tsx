@@ -14,6 +14,7 @@ export function Speak() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const root = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -23,7 +24,11 @@ export function Speak() {
     }
     input.current?.focus();
     const close = (e: MouseEvent | KeyboardEvent) => {
-      if (e instanceof KeyboardEvent ? e.key === "Escape" : !root.current?.contains(e.target as Node)) setOpen(false);
+      if (e instanceof KeyboardEvent ? e.key !== "Escape" : root.current?.contains(e.target as Node)) return;
+      // A picker or confirm inside handles its own Escape first.
+      if (e instanceof KeyboardEvent && e.defaultPrevented) return;
+      setOpen(false);
+      if (e instanceof KeyboardEvent) trigger.current?.focus(); // back to the button it opened from
     };
     document.addEventListener("mousedown", close);
     document.addEventListener("keydown", close);
@@ -38,7 +43,7 @@ export function Speak() {
 
   return (
     <div className="tts-pop" ref={root}>
-      <button className="icon-btn" aria-label="Text to speech" aria-expanded={open} data-tip={open ? undefined : "Text to speech"} onClick={() => setOpen(!open)}>
+      <button ref={trigger} className="icon-btn" aria-label="Text to speech" data-label="Speak" aria-expanded={open} data-tip={open ? undefined : "Text to speech"} onClick={() => setOpen(!open)}>
         <Speech aria-hidden />
       </button>
       {open && (

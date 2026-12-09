@@ -7,6 +7,8 @@ import { Feed } from "../components/posts/Feed";
 import { PresenceStack } from "../components/PresenceStack";
 import { MeLink } from "../components/Shell";
 import { GoLive } from "../components/stage/GoLive";
+import { IdleStage } from "../components/stage/Idle";
+import { useUnreadPosts } from "../components/posts/Feed";
 import { CameraButton, EndButton, fitGrid, flowGrid, MicButton, useMedia, StageRail, StageTile, type StageSource } from "../components/stage/Sources";
 import { StreamVideo, useCast, useStreamHandoff } from "../lib/cast";
 import { LyricsView } from "../components/music/LyricsView";
@@ -18,13 +20,18 @@ import { Speak } from "../components/media/Speak";
 import { useSounds } from "../lib/sounds";
 import { can } from "../lib/api";
 import { useArtworkGlow } from "../lib/glow";
-import { expectedPosition, KIND_LABEL, mediaAction, mediaError, useMediaState } from "../lib/media";
+import { expectedPosition, KIND_LABEL, mediaAction, mediaError, undoMedia, useMediaState } from "../lib/media";
 import { usePlayer, viewModeOf } from "../lib/player";
 import { useSite } from "../lib/site";
 import { useToast } from "../lib/toast";
 import { nativeControls } from "../lib/touch";
 
 type MusicView = "art" | "viz" | "lyrics";
+const TABS = ["queue", "recent", "playlists", "posts"] as const;
+const TAB_LABEL = { queue: "Up next", recent: "Recent", playlists: "Playlists", posts: "Posts" } as const;
+/** Keys typed into a field, or with a modifier held, are never shortcuts. */
+const typing = (e: KeyboardEvent) =>
+  e.ctrlKey || e.metaKey || e.altKey || (e.target instanceof HTMLElement && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)));
 const GRID_PAD = 12;
 /** Height above and below the stage screen: the top bar, page padding and stage bars. Matches app.css. Theatre measures its bars instead (--stage-bars). */
 const PAGE_CHROME = 250;
@@ -54,7 +61,8 @@ export function Home({ session }: { session: Session }) {
   const [theatrePref, setTheatrePref] = usePref<"on" | "off">("theatre", "off");
   const [railOpen, setRailOpen] = usePref<"on" | "off">("railOpen2", "on");
   const [statsPref, setStatsPref] = usePref<"on" | "off">("streamStats", "off");
-  const [tab, setTab] = usePref<"queue" | "recent" | "playlists" | "posts">("sideTab", "queue");
+  const [tab, setTab] = usePref<(typeof TABS)[number]>("sideTab", "queue");
+  const unread = useUnreadPosts(session.user.id, tab === "posts");
   const state = useMediaState();
   const now = state?.now ?? null;
   const p = usePlayer();
@@ -87,6 +95,18 @@ export function Home({ session }: { session: Session }) {
       toast(mediaError(e), { kind: "error" });
     }
   }, [toast]);
+
+  // Skip tells you what went, with Undo: anyone can skip for everyone, so a slip is easy to put right.
+  const skip = useCallback(async () => {
+    if (!now) return;
+    const { id, title } = now.item;
+    try {
+      await mediaAction("media:skip");
+      toast(`Skipped ${title}`, { action: { label: "Undo", run: () => void act(undoMedia(id)) } });
+    } catch (e) {
+      toast(mediaError(e), { kind: "error" });
+    }
+  }, [now, toast, act]);
 
   // Progress readout ticks while playing.
   const [, setTick] = useState(0);
@@ -240,6 +260,48 @@ export function Home({ session }: { session: Session }) {
     if (othersLive) setTheatreOverride(next);
     else setTheatrePref(next);
   };
+  // Keyboard: K (or Space on the page) plays and pauses, M mutes the player, F is full screen, / goes to search.
+  const keys = useRef({ now, control, pos, act, p, toggleFull: () => {} });
+  keys.current = { now, control, pos, act, p, toggleFull };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (typing(e) || e.defaultPrevented) return;
+      const { now, control, pos, act, p, toggleFull } = keys.current;
+      const k = e.key.toLowerCase();
+      // Space only when nothing else would take it (a focused button presses on Space).
+      if ((k === "k" || (k === " " && (e.target === document.body || e.target === document.documentElement))) && now && control) {
+        e.preventDefault();
+        void act(now.playing ? mediaAction("media:pause", { position: pos }) : mediaAction("media:play"));
+      } else if (k === "m" && now) {
+        p.setAudible(!p.audible);
+      } else if (k === "f") {
+        toggleFull();
+      } else if (k === "/") {
+        const input = document.getElementById("add-input");
+        if (!input) return;
+        e.preventDefault();
+        input.scrollIntoView({ block: "center" });
+        input.focus({ preventScroll: true });
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  // A Discord "is live" post links here with ?watch=<their id>: once their stream turns up, watch it, shown large.
+  const [watchFor, setWatchFor] = useState(() => new URLSearchParams(location.search).get("watch"));
+  useEffect(() => {
+    if (!watchFor) return;
+    const st = cast.streams.find((x) => x.userId === watchFor && x.kind === "screen");
+    if (!st) return;
+    cast.setWatching(st.id, true);
+    p.setFocused(new Set([st.id]));
+    setWatchFor(null);
+    const url = new URL(location.href);
+    url.searchParams.delete("watch");
+    history.replaceState(history.state, "", url);
+  }, [watchFor, cast.streams]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const streamsOnStage = cast.streams.some((st) => visible.some((x) => x.id === st.id));
   const showStats = statsPref === "on" && streamsOnStage;
   // Yours, like a call's controls: camera, Go live, soundboard and text to speech. At the foot of the sidebar, level
@@ -255,7 +317,19 @@ export function Home({ session }: { session: Session }) {
     </>
   );
   const hasControls = cast.camera.allowed || cast.mic.allowed || (cast.canStream && cast.supported) || sounds.enabled;
-  const showRail = sources.length > 0 || (!phone && hasControls);
+  // Phones list sources as chips only when there's a choice to make (two or more). With one, its controls are in the stage bar.
+  const showRail = phone ? sources.length > 1 : sources.length > 0 || hasControls;
+  // The open sidebar earns its width with two or more sources; with fewer it starts collapsed. Opening or closing
+  // it then lasts until the count crosses two again; with two or more it's your saved setting.
+  const fewSources = sources.length < 2;
+  const [railFew, setRailFew] = useState<boolean | null>(null);
+  useEffect(() => setRailFew(null), [fewSources]);
+  const railIsOpen = fewSources ? railFew ?? false : railOpen === "on";
+  const setRailIsOpen = (o: boolean) => (fewSources ? setRailFew(o) : setRailOpen(o ? "on" : "off"));
+  // One source and nowhere else showing its end button (no chip row on phones, a collapsed sidebar on desktop): it joins the stage bar.
+  const soloEnd = sources.length === 1 && sources[0]!.end && (phone || !railIsOpen) ? sources[0]! : null;
+  // Phones with nothing on: no stage bar, so the volume joins your controls.
+  const noBar = phone && sources.length === 0;
 
   // Grid sizing: tiles as large as the stage allows (the window height, or the screen in full screen).
   const [box, setBox] = useState({ w: 0, h: typeof window === "undefined" ? 800 : window.innerHeight });
@@ -361,7 +435,7 @@ export function Home({ session }: { session: Session }) {
         <>
           {btn(now.playing ? "Pause for everyone" : "Play for everyone", now.playing ? <Pause aria-hidden /> : <Play aria-hidden />,
             () => void act(now.playing ? mediaAction("media:pause", { position: pos }) : mediaAction("media:play")))}
-          {btn("Skip for everyone", <SkipForward aria-hidden />, () => void act(mediaAction("media:skip")))}
+          {btn("Skip for everyone", <SkipForward aria-hidden />, () => void skip())}
           {SEEKABLE[now.item.kind] && <Seek position={pos} duration={now.item.duration} disabled={!control} onSeek={(s) => act(mediaAction("media:seek", { position: s }))} />}
           {vol}
         </>
@@ -396,9 +470,19 @@ export function Home({ session }: { session: Session }) {
     ? othersLive ? "Exit theatre mode for this stream" : "Exit theatre mode"
     : othersLive ? "Theatre mode for this stream" : "Theatre mode";
   const playPause = (playing: boolean, run: () => void) => (
-    <button className="icon-btn transport-main" disabled={!control} aria-label={playing ? "Pause for everyone" : "Play for everyone"} onClick={run}>
+    <button className="icon-btn transport-main" disabled={!control} aria-label={playing ? "Pause for everyone" : "Play for everyone"} aria-keyshortcuts="k"
+      data-tip={playing ? "Pause (K)" : "Play (K)"} onClick={run}>
       {playing ? <Pause aria-hidden /> : <Play aria-hidden />}
     </button>
+  );
+
+  const mixer = (
+    <Mixer channels={[...visible.filter((x) => !(x.silent ?? x.local) && x.setVolume).map((x) => ({
+      id: x.id, label: x.label, volume: x.volume ?? 100, muted: !x.audible, setMuted: (m: boolean) => x.setAudible(!m), setVolume: x.setVolume!,
+    })), ...(sounds.enabled ? [
+      { id: "sounds", label: "Soundboard", volume: sounds.volume, muted: sounds.muted, setMuted: sounds.setMuted, setVolume: sounds.setVolume },
+      { id: "tts", label: "Text to speech", volume: sounds.ttsVolume, muted: sounds.ttsMuted, setMuted: sounds.setTtsMuted, setVolume: sounds.setTtsVolume },
+    ] : [])]} />
   );
 
   return (
@@ -407,13 +491,14 @@ export function Home({ session }: { session: Session }) {
           <section className={`stage${showRail ? " has-rail" : ""}`} aria-label="Stage">
             {showRail && (
               <StageRail sources={sources} focused={new Set(picked.map((x) => x.id))} all={layout === "grid"} onToggle={toggleFocus} onAll={clearFocus}
-                open={railOpen === "on"} setOpen={(o) => setRailOpen(o ? "on" : "off")} full={full} theatre={theatre === "on"}
+                open={railIsOpen} setOpen={setRailIsOpen} full={full} theatre={theatre === "on"}
                 controls={hasControls ? myControls : undefined} />
             )}
             <div className="stage-main">
-            <div ref={setScreen} className={`stage-screen player-screen${music && playerFocused ? " is-music" : ""}${tiled ? " is-grid" : ""}${full ? " is-full" : ""}`}>
+            <div ref={setScreen} className={`stage-screen player-screen${layout === "idle" ? " is-idle" : ""}${music && playerFocused ? " is-music" : ""}${tiled ? " is-grid" : ""}${full ? " is-full" : ""}`}>
               {layout === "idle" && sources.length === 0 && (
-                <div className="stage-idle"><h1>Nothing playing</h1></div>
+                <IdleStage me={session.user} recent={state?.history ?? []} canQueue={can(session, "player.queue")}
+                  onReplay={(id) => void act(mediaAction("media:replay", { id }))} />
               )}
               {layout === "idle" && sources.length > 0 && (
                 <div className="stage-idle">
@@ -451,7 +536,8 @@ export function Home({ session }: { session: Session }) {
               {/* The one focused source: clicking it unfocuses it. Music view keeps its own clicks (lyrics scroll). */}
               {layout === "focus" && focusId && !(playerFocused && music) && (() => {
                 const x = sources.find((y) => y.id === focusId)!;
-                return <button className="stage-hit" aria-label={`Unfocus ${x.label}`} title="Unfocus" onClick={() => toggleFocus(focusId)} />;
+                // Out of the tab order: the same action is the source's row in Sources.
+                return <button className="stage-hit" tabIndex={-1} aria-label={`Unfocus ${x.label}`} title="Unfocus" onClick={() => toggleFocus(focusId)} />;
               })()}
             </div>
 
@@ -460,7 +546,7 @@ export function Home({ session }: { session: Session }) {
             {soundBlocked && <div className={`sound-notice${full ? " is-full" : ""}`} role="status"><Volume2 aria-hidden />Click anywhere for sound</div>}
 
             {/* One bar under the stage: seek on top, then play, what's showing, and its controls and the stage's. */}
-            <div className="stage-bar">
+            {!noBar && <div className="stage-bar">
               {bar === "player" && now && SEEKABLE[now.item.kind] && (
                 <Seek position={pos} duration={now.item.duration} disabled={!control} onSeek={(s) => act(mediaAction("media:seek", { position: s }))} />
               )}
@@ -469,12 +555,10 @@ export function Home({ session }: { session: Session }) {
                   onSeek={(sec) => act(mediaAction("media:screen:seek", { id: focusedScreen.item.id, position: sec }))} />
               )}
               <div className="stage-bar-row">
-                {/* Phones have no sidebar foot, so your controls lead the stage bar. */}
-                {phone && <div className="my-controls">{myControls}</div>}
                 {bar === "player" && now && (
                   <div className="bar-transport">
                     {playPause(now.playing, () => void act(now.playing ? mediaAction("media:pause", { position: pos }) : mediaAction("media:play")))}
-                    <button className="icon-btn" disabled={!control} aria-label="Skip for everyone" data-tip="Skip" onClick={() => act(mediaAction("media:skip"))}><SkipForward aria-hidden /></button>
+                    <button className="icon-btn" disabled={!control} aria-label="Skip for everyone" data-tip="Skip" onClick={() => void skip()}><SkipForward aria-hidden /></button>
                   </div>
                 )}
                 {bar === "screen" && focusedScreen && focusedScreen.item.kind !== "twitch-live" && focusedScreen.item.kind !== "twitch-clip" && (
@@ -513,14 +597,22 @@ export function Home({ session }: { session: Session }) {
                   {bar === "player" && now && (
                     <>
                       {(now.item.kind === "youtube" || music) && (
-                        <select className="select select-s" aria-label="View (just for you)" title="View (just for you)" value={music ? musicView : "video"}
-                          onChange={(e) => setView(e.target.value as "video" | MusicView)}>
-                          {views.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
-                        </select>
-                      )}
-                      {music && musicView === "viz" && playerFocused && (
-                        <select className="select select-s" aria-label="Visualizer preset" value={preset} onChange={(e) => setPreset(e.target.value as Preset)}>
-                          {PRESETS.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
+                        // One menu for the view, the visualizer's presets included: Visualizer is a group of them.
+                        <select className="select select-s" aria-label="View (just for you)" title="View (just for you)"
+                          value={!music ? "video" : musicView === "viz" ? `viz:${preset}` : musicView}
+                          onChange={(e) => {
+                            const v = e.target.value;
+                            if (v.startsWith("viz:")) {
+                              setPreset(v.slice(4) as Preset);
+                              setView("viz");
+                            } else setView(v as "video" | MusicView);
+                          }}>
+                          {views.map(([v, label]) => v === "viz" ? (
+                            <optgroup key={v} label={label}>
+                              {/* Named in full, so the closed menu reads "Visualizer: Alchemy" rather than just the preset. */}
+                              {PRESETS.map((x) => <option key={x.id} value={`viz:${x.id}`}>{`${label}: ${x.label}`}</option>)}
+                            </optgroup>
+                          ) : <option key={v} value={v}>{label}</option>)}
                         </select>
                       )}
                       {can(session, "player.queue") && <SaveToPlaylist itemId={now.item.id} label={now.item.title} />}
@@ -534,19 +626,15 @@ export function Home({ session }: { session: Session }) {
                           onClick={() => cast.setCameraHidden(focusedStream.userId, shown)}>{shown ? <Video aria-hidden /> : <VideoOff aria-hidden />}</button>
                       );
                     })()}
-                    <Mixer channels={[...visible.filter((x) => !(x.silent ?? x.local) && x.setVolume).map((x) => ({
-                      id: x.id, label: x.label, volume: x.volume ?? 100, muted: !x.audible, setMuted: (m: boolean) => x.setAudible(!m), setVolume: x.setVolume!,
-                    })), ...(sounds.enabled ? [
-                      { id: "sounds", label: "Soundboard", volume: sounds.volume, muted: sounds.muted, setMuted: sounds.setMuted, setVolume: sounds.setVolume },
-                      { id: "tts", label: "Text to speech", volume: sounds.ttsVolume, muted: sounds.ttsMuted, setMuted: sounds.setTtsMuted, setVolume: sounds.setTtsVolume },
-                    ] : [])]} />
+                    {mixer}
                     {streamsOnStage && (
                       <button className="icon-btn" aria-label="Stream stats" aria-pressed={showStats} data-tip={showStats ? "Hide stream stats" : "Stream stats"}
                         onClick={() => setStatsPref(showStats ? "off" : "on")}><Activity aria-hidden /></button>
                     )}
                     <button className="icon-btn theatre-btn" aria-label="Theatre mode" aria-pressed={theatre === "on"} data-tip={theatreTip}
                       onClick={toggleTheatre}><RectangleHorizontal aria-hidden /></button>
-                    {sources.length > 0 && <button className="icon-btn" aria-label="Full screen" data-tip="Full screen" onClick={toggleFull}><Maximize aria-hidden /></button>}
+                    {soloEnd && <EndButton source={soloEnd} />}
+                    {sources.length > 0 && <button className="icon-btn" aria-label="Full screen" aria-keyshortcuts="f" data-tip="Full screen (F)" onClick={toggleFull}><Maximize aria-hidden /></button>}
                   </div>
                   {/* Theatre hides the top bar, so who's here and your avatar move down here. */}
                   {theatre === "on" && (
@@ -557,7 +645,12 @@ export function Home({ session }: { session: Session }) {
                   )}
                 </div>
               </div>
-            </div>
+            </div>}
+
+            {/* Phones have no sidebar foot, so your controls get their own labelled row under the stage bar. */}
+            {phone && (hasControls || noBar) && (
+              <div className="my-controls" role="group" aria-label="Your controls">{myControls}{noBar && mixer}</div>
+            )}
 
             {strip.length > 0 && (
               <ul className="source-strip" aria-label="Other sources">
@@ -580,12 +673,27 @@ export function Home({ session }: { session: Session }) {
               }
             }} />
           )}
-          <div className="side-tabs" role="tablist" aria-label="Queue, recent, playlists and posts">
-            {([["queue", `Up next${state?.queue.length ? ` ${state.queue.length}` : ""}`], ["recent", "Recent"], ["playlists", "Playlists"], ["posts", "Posts"]] as const).map(([id, label]) => (
-              <button key={id} role="tab" aria-selected={tab === id} className="side-tab" onClick={() => setTab(id)}>{label}</button>
+          <div className="side-tabs" role="tablist" aria-label="Queue, recent, playlists and posts"
+            onKeyDown={(e) => {
+              // Arrow keys move between tabs (and select them); Home and End go to the ends.
+              const i = TABS.indexOf(tab);
+              const to = e.key === "ArrowRight" ? (i + 1) % TABS.length : e.key === "ArrowLeft" ? (i + TABS.length - 1) % TABS.length
+                : e.key === "Home" ? 0 : e.key === "End" ? TABS.length - 1 : -1;
+              if (to < 0) return;
+              e.preventDefault();
+              setTab(TABS[to]!);
+              document.getElementById(`tab-${TABS[to]}`)?.focus();
+            }}>
+            {TABS.map((id) => (
+              <button key={id} id={`tab-${id}`} role="tab" aria-selected={tab === id} aria-controls="side-panel" tabIndex={tab === id ? 0 : -1}
+                className="side-tab" onClick={() => setTab(id)}>
+                {TAB_LABEL[id]}
+                {id === "queue" && state?.queue.length ? <span className="tab-count">{state.queue.length}</span> : null}
+                {id === "posts" && unread > 0 && <span className="tab-count is-new" aria-label={`${unread} new`}>{unread}</span>}
+              </button>
             ))}
           </div>
-          <div className="side-panel" role="tabpanel">
+          <div className="side-panel" id="side-panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
           {tab === "queue" && <Queue session={session} items={state?.queue ?? []} act={act} />}
           {tab === "recent" && <History items={state?.history ?? []} canReplay={can(session, "player.queue")} onReplay={(id) => act(mediaAction("media:replay", { id }))} />}
           {tab === "playlists" && <PlaylistsPanel session={session} queueCount={(state?.queue.length ?? 0) + (now ? 1 : 0)} />}
